@@ -12,7 +12,7 @@ description: Workflow rules for the user's projects. Use at the start of work in
 
 ## PROJECT_CONTEXT.md
 - Every project keeps its living context in `PROJECT_CONTEXT.md` at the repo root: summary, quick reference, decisions, history, code map, TODO, rules, and an "Agent notes" section.
-- "Agent notes" is how the shared agents learn a project; there are no per-project copies of them. It holds: stack and language, test framework and the exact test command, where tests live and their setup (env vars, fixtures), live services and ports never to touch, what to mock, review focus (shared state, injection points, private data, platform specifics). Write it when the project starts; update it when any of these change. A project that really needs its own agent puts it in its `.claude/agents/`.
+- "Agent notes" is how the shared agents learn a project; there are no per-project copies of them. It holds: stack and language, test framework and the exact test command, where tests live and their setup (env vars, fixtures), live services and ports never to touch, what to mock, review focus (shared state, injection points, private data, platform specifics), catch-all modules waiting to be split. Write it when the project starts; update it when any of these change. A project that really needs its own agent puts it in its `.claude/agents/`.
 - The file is outside git (listed in `.gitignore`): it may hold private paths and plans.
 - It has a line index at the top between `<!-- INDEX:START -->` and `<!-- INDEX:END -->`. Read the index first, then only the line ranges you need. Never read the whole file.
 - Every `## ` section has a one-line `> ` summary right under the heading; the index is built from them.
@@ -38,10 +38,15 @@ Each module belongs to exactly one layer and does only that layer's job:
 - **Adapters** (DB, files, network clients, subprocesses, external APIs, models): one adapter per external thing, a small interface, no business rules. Tests replace them with fakes.
 - **Config**: one module that reads settings. The entry point and transport read it and pass values on; services get settings as arguments instead of importing config (in a project that already looks settings up through the config module at use time, keep its convention and say so in "Agent notes").
 - **Shared state** (job registries, caches, locks): in its own module with a small API; nothing else touches the raw structure or the lock.
+- Helpers: a helper used by one module stays in that module (not exported) and is part of that module's layer. A helper module shared by several modules is domain / service code if it is pure (formatting, parsing, name or path rules, no I/O), or an adapter if it touches files, network or processes; its header names that layer.
 
 Rules that follow from it:
 - Dependencies point inwards: entry point → transport → service → shared state / adapters. A service never imports a router, the entry point never holds logic, an adapter or the shared-state module never calls a service.
-- No catch-all files (`utils`, `helpers`, `common`, `misc`): a helper lives next to the layer that uses it, or in a module named for what it does.
+- No catch-all modules. A catch-all is a module that groups unrelated functions or mixes layers. Decide by content, not by name: names like `utils`, `helpers`, `common`, `misc`, `shared`, `tools`, `lib`, `core` often signal one, but a module with one clear job is fine whatever it is called. Where a helper goes:
+  - used by one module: in that module, not exported;
+  - used by several modules: its own small module named for what it does (`time_format`, `safe_names`, `retry`, `process_kill`), in its layer (see "Helpers" above); an adapter helper wraps one external thing, a helper for another external thing is another module.
+  - Existing catch-all modules: do not add new functions, classes or constants to them; fixing code that is already there is fine. Put new code in a module named for what it does. Split an existing one as its own change (branch, tests, review), not inside an unrelated change, and list it in "Agent notes" until it is split.
+  - Test code is exempt: shared fixtures and test helpers (`conftest.py`, `tests/helpers.py`, `testutils`) are fine.
 - One function does one thing at one level of detail; if it needs "and" in its name or a comment that splits it into steps, split it.
 - Pass dependencies in (arguments, constructor) instead of reaching for globals, so a test can hand in a fake.
 - No side effects at import / load time (no threads, network, file writes): they start from the entry point.

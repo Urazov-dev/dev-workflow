@@ -19,7 +19,7 @@ Scripts: the dev-workflow plugin names its scripts folder in your context (a lin
    - broken behaviour for existing users: changed defaults, API changes without docs;
    - docs: user-visible changes are documented (README, MANUAL); docs and code comments in English; run `python "<scripts>/check_doc_refs.py" --root <repo>` and report every missing reference;
    - tests: do the tests actually cover the change? Run the project's test command (from "Agent notes" or the manifest, e.g. `python -m pytest -q tests`, `npm test`, `go test ./...`) and include the result line;
-   - structure (see "Code structure" in the `project-context` skill): each changed module stays in one layer — entry point only wires, transport (routes, CLI, UI handlers) only parses / validates / calls a service / maps errors, services hold the rules without framework or I/O, adapters wrap one external thing; dependencies point inwards; no logic in `main`, no business rules in routes, no import-time side effects, no catch-all `utils` / `helpers` files; a new or grown file past ~400 lines is a candidate for splitting — a [minor] finding unless the change explains why it stays; functions doing several things are findings. Quote the line that crosses the layer.
+   - structure (see "Code structure" in the `project-context` skill): each changed module stays in one layer — entry point only wires, transport (routes, CLI, UI handlers) only parses / validates / calls a service / maps errors, services hold the rules without framework or I/O, adapters wrap one external thing; dependencies point inwards; no logic in `main`, no business rules in routes, no import-time side effects, each changed or new code file has the header the skill requires, and the header names the module's layer; no new functions, classes or constants in a catch-all module (one that groups unrelated functions or mixes layers; decide by content, not by name — `utils`, `helpers`, `common`, `misc`, `shared`, `tools`, `lib`, `core` often signal one, a module with one clear job is fine whatever it is called): the finding names where the code should go instead (in its only caller, not exported, or a module named for what it does); fixing code already in a catch-all is fine; an existing catch-all that the change does not add to is not a finding — mention it once under **Notes** if "Agent notes" does not list it yet; test helpers are exempt; a new or grown file past ~400 lines is a candidate for splitting — a [minor] finding unless the change explains why it stays; functions doing several things are findings. Quote the line that crosses the layer.
 3. Verify each finding by reading the code; drop anything you cannot point to with file:line and a concrete scenario. No style nitpicks unless they hide a bug. Every finding must carry at least one line `Quote: <path relative to repo> | <one line of code copied verbatim>`; for a missing check, quote the line where it should be.
 4. Write the review to `<repo>/REVIEW.md` (it is not committed; the PR body is built from it). Write it in English, in plain full sentences (even if a terse mode is active: this text goes into the PR):
 
@@ -35,6 +35,9 @@ Scripts: the dev-workflow plugin names its scripts folder in your context (a lin
 
 ### Checked
 - briefly, what you looked at and found fine
+
+### Notes
+- only if needed: existing problems outside this change (e.g. a catch-all module not yet listed in "Agent notes")
 ```
 
    Then run `python "<scripts>/verify_quotes.py" REVIEW.md --root <repo>` from the repo folder. It prints JSON. For each failed quote: re-read the code using the hint; fix the quote if the finding stands, otherwise delete the finding. Repeat until `"ok": true`, then fill in the **Quotes:** line.
