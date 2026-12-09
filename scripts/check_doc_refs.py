@@ -16,8 +16,11 @@ import sys
 from pathlib import Path
 
 DEFAULT_DOCS = ["MANUAL.md", "README.md", "PROJECT_CONTEXT.md"]  # missing defaults are skipped quietly
-CODE_EXT = {".py", ".js", ".html", ".css", ".ps1", ".bat", ".json", ".example", ".txt", ".toml", ".cfg"}
-FILE_EXT = r"(?:py|ps1|js|html|css|bat|json|md|txt|toml|cfg|yml|yaml|env|example)"
+CODE_EXT = {".py", ".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx", ".vue", ".svelte", ".html", ".css", ".scss",
+            ".go", ".rs", ".cs", ".java", ".kt", ".swift", ".rb", ".php", ".c", ".h", ".cpp", ".hpp", ".sql",
+            ".sh", ".ps1", ".bat", ".json", ".example", ".txt", ".toml", ".cfg", ".yml", ".yaml", ".xml", ".csproj"}
+FILE_EXT = (r"(?:py|mjs|cjs|js|tsx|ts|jsx|vue|svelte|html|scss|css|go|rs|cs|java|kt|swift|rb|php|cpp|hpp|c|h|sql|sh|"
+            r"ps1|bat|json|md|txt|toml|cfg|yml|yaml|xml|csproj|env|example)")
 FILE_RE = re.compile(rf"^[\w.\-/]+\.{FILE_EXT}$")
 IDENT_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 SPAN_RE = re.compile(r"`([^`\n]+)`")

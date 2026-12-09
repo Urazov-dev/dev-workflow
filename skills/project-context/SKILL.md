@@ -11,7 +11,8 @@ description: Workflow rules for the user's projects. Use at the start of work in
 - User-facing strings (page texts, prompts, test data) stay in the language they are in.
 
 ## PROJECT_CONTEXT.md
-- Every project keeps its living context in `PROJECT_CONTEXT.md` at the repo root: summary, quick reference, decisions, history, code map, TODO, rules, and an "Agent notes" section with facts for the test-writer and code-reviewer agents (how to run tests, env vars, live services never to touch, review focus).
+- Every project keeps its living context in `PROJECT_CONTEXT.md` at the repo root: summary, quick reference, decisions, history, code map, TODO, rules, and an "Agent notes" section.
+- "Agent notes" is how the shared agents learn a project; there are no per-project copies of them. It holds: stack and language, test framework and the exact test command, where tests live and their setup (env vars, fixtures), live services and ports never to touch, what to mock, review focus (shared state, injection points, private data, platform specifics). Write it when the project starts; update it when any of these change. A project that really needs its own agent puts it in its `.claude/agents/`.
 - The file is outside git (listed in `.gitignore`): it may hold private paths and plans.
 - It has a line index at the top between `<!-- INDEX:START -->` and `<!-- INDEX:END -->`. Read the index first, then only the line ranges you need. Never read the whole file.
 - Every `## ` section has a one-line `> ` summary right under the heading; the index is built from them.
@@ -25,10 +26,13 @@ The plugin names its scripts folder in the session context ("dev-workflow plugin
 - `python "<scripts>/verify_quotes.py" REVIEW.md --root <repo>`: checks that every review finding quotes real code.
 - Before recommending a name from docs or memory, check that it exists.
 
-## Code structure
-- New features are small reusable modules (100–400 lines), reusing existing parts first; web endpoints in their own router rather than one growing file.
-- Every code file starts with a 5–10 line header: responsibility, main functions, dependencies, what breaks easily. No line numbers in it.
-- The context's code map names every module; update it when modules change.
+## Code structure (any language)
+- Plan the module boundary before coding a feature. Build it as small, understandable, reusable components with one responsibility each, reusing existing parts first.
+- Size: about 100–400 lines per file (module, class file, component). Smaller only when it does not create import cycles or edits spread over many files; a file past ~400 lines is a candidate for splitting.
+- No catch-all files: web endpoints in their own router / controller per feature, UI in components, I/O and external services behind small adapters, pure logic separate from I/O so it can be tested without mocks.
+- Settings are read from one config module and looked up through it at use time, so tests can override them.
+- Every code file starts with a 5–10 line header comment in the language's usual form (docstring, `//` or `/** */` block, `#`): responsibility, main functions or exports, dependencies, what breaks easily. No line numbers in it.
+- The context's code map names every module and what it owns; update it when modules change.
 
 ## Git flow (every change)
 1. New branch from an up-to-date `main` (`git pull` first; never commit on `main`).

@@ -1,2 +1,9 @@
 # Names check_doc_refs.py must not look for in this repo: external libraries and files of the projects that use the plugin.
 TestClient             # FastAPI test client
+WebApplicationFactory  # ASP.NET Core test host
+# manifest files of other stacks, named in the agents as examples
+pyproject.toml
+requirements.txt
+package.json
+Cargo.toml
+pom.xml
