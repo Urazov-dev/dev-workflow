@@ -5,12 +5,14 @@ An existing index block (any language) between the INDEX markers is replaced. Li
 are kept; the file is not rewritten when the index is already up to date.
 Run: python update_manual_index.py [path_to_doc.md]   (default: MANUAL.md in the current folder)
 """
+import re
 import sys
 from pathlib import Path
 
 START, END = "<!-- INDEX:START -->", "<!-- INDEX:END -->"
 FENCES = ("```", "~~~")  # code fences: headings and markers inside them are examples, not ours
 BOM = "\ufeff"
+PLAIN_NAME = re.compile(r"[A-Za-z0-9._-]+")  # names safe to show unquoted in a shell command
 HEADER = [
     START,
     "## Index",
@@ -18,7 +20,8 @@ HEADER = [
     "For AI agents and people: do not read the whole file. Find the section in the table and read only",
     "its lines (e.g. `Read {name} offset=<start> limit=<count>`",
     "or `Get-Content {name} | Select-Object -Skip <start-1> -First <count>`).",
-    "Rebuild the index with `python update_manual_index.py {name}` after edits.",
+    "Rebuild the index after edits: `python \"<scripts>/update_manual_index.py\" {cmd_name}`",
+    "(`<scripts>` is the scripts folder of the dev-workflow plugin, named at session start).",
     "",
     "| Lines | Section | About |",
     "|---|---|---|",
@@ -99,7 +102,8 @@ def build(path):
         cell = lambda t: t.replace("|", "\\|")  # a '|' would add a table column
         rows.append(f"| {s}–{e} | {cell(title)} | {cell(summary)} |")
     name = Path(path).name
-    block = [h.format(name=name) for h in HEADER] + rows + [END]
+    cmd_name = name if PLAIN_NAME.fullmatch(name) else f'"{name}"'  # spaces, &, ( ... stay one shell argument
+    block = [h.format(name=name, cmd_name=cmd_name) for h in HEADER] + rows + [END]
     out = lines[:insert_at] + block + lines[insert_at:]
     # self-check before writing: the headings really are on the listed lines
     for row, (title, _, _) in zip(rows, secs):
