@@ -28,11 +28,28 @@ The plugin names its scripts folder in the session context ("dev-workflow plugin
 
 ## Code structure (any language)
 - Plan the module boundary before coding a feature. Build it as small, understandable, reusable components with one responsibility each, reusing existing parts first.
-- Size: about 100–400 lines per file (module, class file, component). Smaller only when it does not create import cycles or edits spread over many files; a file past ~400 lines is a candidate for splitting.
-- No catch-all files: web endpoints in their own router / controller per feature, UI in components, I/O and external services behind small adapters, pure logic separate from I/O so it can be tested without mocks.
-- Settings are read from one config module and looked up through it at use time, so tests can override them.
-- Every code file starts with a 5–10 line header comment in the language's usual form (docstring, `//` or `/** */` block, `#`): responsibility, main functions or exports, dependencies, what breaks easily. No line numbers in it.
-- The context's code map names every module and what it owns; update it when modules change.
+- Size: about 100–400 lines per file (module, class file, component). Smaller only when it does not create import cycles or edits spread over many files; a file past ~400 lines is a candidate for splitting (the reviewer flags it; split it or say why not). Size alone is not enough: a short file that mixes layers still has to be split.
+
+### Atomic logic: one layer per module
+Each module belongs to exactly one layer and does only that layer's job:
+- **Entry point** (`main`, `Program`, `index`, `cmd/`): reads config, wires the parts together, starts the app. No business logic, no request handling, no SQL.
+- **Transport** (API routes / controllers, CLI commands, UI event handlers, message consumers): parse and validate input, call one service function, turn its result or error into a response. No business rules, no direct file / DB / network access.
+- **Domain / service logic**: the rules and calculations. Plain functions or classes that take data and return data; no web framework, request objects, HTTP codes or global state inside. This layer gets most of the unit tests and needs no mocks.
+- **Adapters** (DB, files, network clients, subprocesses, external APIs, models): one adapter per external thing, a small interface, no business rules. Tests replace them with fakes.
+- **Config**: one module that reads settings. The entry point and transport read it and pass values on; services get settings as arguments instead of importing config (in a project that already looks settings up through the config module at use time, keep its convention and say so in "Agent notes").
+- **Shared state** (job registries, caches, locks): in its own module with a small API; nothing else touches the raw structure or the lock.
+
+Rules that follow from it:
+- Dependencies point inwards: entry point → transport → service → shared state / adapters. A service never imports a router, the entry point never holds logic, an adapter or the shared-state module never calls a service.
+- No catch-all files (`utils`, `helpers`, `common`, `misc`): a helper lives next to the layer that uses it, or in a module named for what it does.
+- One function does one thing at one level of detail; if it needs "and" in its name or a comment that splits it into steps, split it.
+- Pass dependencies in (arguments, constructor) instead of reaching for globals, so a test can hand in a fake.
+- No side effects at import / load time (no threads, network, file writes): they start from the entry point.
+- Example: a "transcribe" endpoint (transport) only validates the request and calls the job service's `submit(...)`; the job service (service) decides queueing and stores the job through the job store (shared state, owns the dict and its lock); the model wrapper is an adapter; `main` (entry point) only builds the app and starts the worker.
+
+### File headers and map
+- Every code file starts with a 5–10 line header comment in the language's usual form (docstring, `//` or `/** */` block, `#`): responsibility, layer, main functions or exports, dependencies, what breaks easily. No line numbers in it.
+- The context's code map names every module, its layer and what it owns; update it when modules change.
 
 ## Git flow (every change)
 1. New branch from an up-to-date `main` (`git pull` first; never commit on `main`).

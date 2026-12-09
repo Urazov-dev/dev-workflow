@@ -18,6 +18,11 @@ test and review agents, project-context rules and documentation checks.
 The agents read project facts (how to run tests, live services to avoid, review focus)
 from the "Agent notes" section of the project's `PROJECT_CONTEXT.md`.
 
+## Changes
+
+- 0.2.0: code-structure rules by layer (entry point, transport, service, shared state, adapters, config); file headers and the context's code map now name each module's layer — add it to existing projects when their modules are touched. The reviewer checks layer crossings; test-writer tests each layer on its own.
+- 0.1.0: first version.
+
 ## Install
 
 ```
