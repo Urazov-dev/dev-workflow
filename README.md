@@ -1,4 +1,55 @@
-# claude-workflow
+# dev-workflow
 
 A Claude Code plugin with a shared development workflow for small personal projects:
 test and review agents, project-context rules and documentation checks.
+
+## What is inside
+
+| Part | Path | What it does |
+|---|---|---|
+| Agent `test-writer` | `agents/test-writer.md` | Writes and runs offline pytest tests for the edge cases of the pending change (Haiku). |
+| Agent `code-reviewer` | `agents/code-reviewer.md` | Reviews the change, writes `REVIEW.md` for the PR; every finding quotes real code (Haiku). |
+| Skill `project-context` | `skills/project-context/SKILL.md` | Rules: `PROJECT_CONTEXT.md` with a line index, English docs, git flow, no Claude attribution. |
+| Index builder | `scripts/update_manual_index.py` | Line index of `## ` sections at the top of a long `.md` file. |
+| Stale-reference check | `scripts/check_doc_refs.py` | Names in backticks that no longer exist in the repo; JSON output. |
+| Quote check | `scripts/verify_quotes.py` | Every `Quote: <path> \| <line>` in a review must match the file verbatim; JSON output. |
+| Hooks | `hooks/hooks.json` | Name the scripts folder in the session and subagent context; rebuild the index after Claude edits a `.md` that has INDEX markers. |
+
+The agents read project facts (how to run tests, live services to avoid, review focus)
+from the "Agent notes" section of the project's `PROJECT_CONTEXT.md`.
+
+## Install
+
+```
+claude plugin marketplace add Urazov-dev/dev-workflow
+claude plugin install dev-workflow@dev-workflow
+```
+
+From a local clone: `claude plugin marketplace add <path-to-clone>`.
+After install the agents are `dev-workflow:test-writer` and `dev-workflow:code-reviewer`.
+Hooks run `python`, so Python 3.10+ must be on `PATH`.
+
+## Doc tools by hand
+
+```
+python <plugin>/scripts/update_manual_index.py PROJECT_CONTEXT.md
+python <plugin>/scripts/check_doc_refs.py --root .        # MANUAL.md README.md PROJECT_CONTEXT.md
+python <plugin>/scripts/verify_quotes.py REVIEW.md --root .
+```
+
+- Index: every `## ` section needs a one-line `> ` summary under the heading. The block between
+  `<!-- INDEX:START -->` and `<!-- INDEX:END -->` is replaced; line endings are kept.
+- Stale references: history goes between `<!-- docrefs:off -->` and `<!-- docrefs:on -->`; external
+  names go to `.docrefs-ignore` in the project root (one per line, `#` comments). The generated index block is skipped.
+
+## Development
+
+```
+python -m pytest -q tests
+```
+
+Tests are offline and run on temporary folders.
+
+## License
+
+MIT, see `LICENSE`.

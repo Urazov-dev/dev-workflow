@@ -1,0 +1,17 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "dev-workflow",
+  "description": "Personal marketplace for the dev-workflow plugin.",
+  "owner": {
+    "name": "Urazov-dev",
+    "url": "https://github.com/Urazov-dev"
+  },
+  "plugins": [
+    {
+      "name": "dev-workflow",
+      "description": "test-writer and code-reviewer agents, project-context rules, doc index and stale-reference checks.",
+      "source": "./",
+      "category": "productivity"
+    }
+  ]
+}

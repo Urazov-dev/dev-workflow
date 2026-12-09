@@ -1,7 +1,7 @@
-"""Offline tests for the repo-root helper scripts: verify_quotes.py, check_doc_refs.py, update_manual_index.py.
+"""Offline tests for the plugin scripts: verify_quotes.py, check_doc_refs.py, update_manual_index.py.
 
 Everything runs on temporary folders (tmp_path); the real MANUAL.md is never modified.
-Scripts are imported as modules (repo root is on sys.path via conftest) or run as subprocesses for CLI checks.
+Scripts are imported as modules (scripts/ is on sys.path via conftest) or run as subprocesses for CLI checks.
 """
 import json
 import re
@@ -16,6 +16,7 @@ import update_manual_index
 import verify_quotes
 
 REPO = Path(__file__).resolve().parent.parent
+SCRIPTS = REPO / "scripts"
 START, END = "<!-- INDEX:START -->", "<!-- INDEX:END -->"
 
 
@@ -28,7 +29,7 @@ def write(path, text):
 
 def run_script(script, args, cwd):
     """Run a root-level script as a subprocess; return (exit code, stdout decoded as UTF-8)."""
-    proc = subprocess.run([sys.executable, str(REPO / script), *args], cwd=str(cwd),
+    proc = subprocess.run([sys.executable, str(SCRIPTS / script), *args], cwd=str(cwd),
                           capture_output=True, timeout=60)
     return proc.returncode, proc.stdout.decode("utf-8"), proc.stderr.decode("utf-8", "replace")
 
@@ -267,7 +268,7 @@ def test_vq_main_json_keeps_cyrillic_unescaped(tmp_path, qrepo):
     """Output is UTF-8 even when the parent process decodes stdout with a legacy code page."""
     # A failing quote, so the output contains the Cyrillic quote text and the closest-line hint.
     rev = review(tmp_path, "1. [minor] x\n   Quote: src/a.py | приветствие = 'мирр'\n")
-    proc = subprocess.run([sys.executable, str(REPO / "verify_quotes.py"), str(rev), "--root", str(qrepo)],
+    proc = subprocess.run([sys.executable, str(SCRIPTS / "verify_quotes.py"), str(rev), "--root", str(qrepo)],
                           cwd=str(tmp_path), capture_output=True, timeout=60,
                           env={**__import__("os").environ, "PYTHONIOENCODING": "cp1252"})
     assert proc.returncode == 1
@@ -336,8 +337,8 @@ def test_dr_untracked_file_on_disk_passes(tmp_path):
 
 def test_dr_gitignored_file_on_disk_passes(tmp_path):
     root = git_repo(tmp_path, BASE_FILES)
-    write(root / "whisper.env", "X=1\n")  # exists locally, not tracked
-    d = doc(root, "Settings in `whisper.env`.\n")
+    write(root / "app.env", "X=1\n")  # exists locally, not tracked
+    d = doc(root, "Settings in `app.env`.\n")
     assert check_doc_refs.check([d], root)["ok"] is True
 
 
@@ -350,7 +351,7 @@ def test_dr_file_named_in_code_text_passes(tmp_path):
 
 def test_dr_config_example_extension_is_checked(tmp_path):
     root = git_repo(tmp_path, BASE_FILES)
-    d = doc(root, "Copy `whisper.env.example` to start.\n")
+    d = doc(root, "Copy `app.env.example` to start.\n")
     res = check_doc_refs.check([d], root)
     assert res["missing"][0]["kind"] == "file"
 
@@ -511,8 +512,9 @@ def test_dr_cli_exit_codes_and_json(tmp_path):
 
 
 def test_dr_real_repo_docs_pass():
-    """The project's own manual and readme must not contain stale references (PROJECT_CONTEXT.md excluded)."""
-    code, out, err = run_script("check_doc_refs.py", ["MANUAL.md", "README.md"], REPO)
+    """The plugin's own readme, skill and agents must not contain stale references."""
+    docs = ["README.md", "skills/project-context/SKILL.md", "agents/test-writer.md", "agents/code-reviewer.md"]
+    code, out, err = run_script("check_doc_refs.py", [*docs, "--root", str(REPO)], REPO)
     assert code == 0, out + err
     assert json.loads(out)["ok"] is True
 
@@ -623,7 +625,7 @@ def test_mi_idempotent_running_twice_and_thrice(tmp_path):
 
 
 def test_mi_old_russian_block_is_replaced_not_duplicated(tmp_path):
-    old = ("# Whisper Server — мануал\n\n"
+    old = ("# Demo app — мануал\n\n"
            f"{START}\n## Индекс\n\nДля нейросетей и людей: не читай весь файл.\n\n"
            "| Строки | Раздел | О чём |\n|---|---|---|\n"
            "| 1–5 | 1. Старый раздел | устарело |\n"
@@ -718,3 +720,17 @@ def test_dr_file_name_in_code_matches_whole_name_only(tmp_path):
     (tmp_path / "doc.md").write_text("`x.py` and `_errors.txt`\n", encoding="utf-8")
     res = check_doc_refs.check(["doc.md"], tmp_path)
     assert [m["ref"] for m in res["missing"]] == ["x.py"]
+
+
+def test_mi_example_index_inside_code_fence_is_not_ours(tmp_path):
+    """MANUAL §14 shows a transcript example with INDEX markers inside a ``` block: only the real block counts."""
+    text = ("# T\n<!-- INDEX:START -->\nold\n<!-- INDEX:END -->\n\n## A\n> about a\n\n```markdown\n"
+            "<!-- INDEX:START -->\n## Example\n<!-- INDEX:END -->\n```\n\n## B\n> about b\n")
+    p = tmp_path / "doc.md"
+    p.write_text(text, encoding="utf-8")
+    update_manual_index.build(p)
+    out = p.read_text(encoding="utf-8")
+    assert "old" not in out and "## Example" in out
+    assert out.count("| A | about a |") == 1 and out.count("| B | about b |") == 1
+    update_manual_index.build(p)
+    assert p.read_text(encoding="utf-8") == out
