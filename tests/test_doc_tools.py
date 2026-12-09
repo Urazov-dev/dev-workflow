@@ -545,7 +545,8 @@ def test_mi_header_is_english_and_names_the_file(tmp_path):
     text = p.read_text(encoding="utf-8")
     assert "## Index" in text
     assert "| Lines | Section | About |" in text
-    assert "Rebuild the index with `python update_manual_index.py MANUAL.md` after edits." in text
+    assert "Rebuild the index after edits: `python \"<scripts>/update_manual_index.py\" MANUAL.md`" in text
+    assert "scripts folder of the dev-workflow plugin" in text
     assert "Индекс" not in text and "Строки" not in text
 
 
@@ -724,13 +725,13 @@ def test_dr_file_name_in_code_matches_whole_name_only(tmp_path):
 
 def test_mi_example_index_inside_code_fence_is_not_ours(tmp_path):
     """MANUAL §14 shows a transcript example with INDEX markers inside a ``` block: only the real block counts."""
-    text = ("# T\n<!-- INDEX:START -->\nold\n<!-- INDEX:END -->\n\n## A\n> about a\n\n```markdown\n"
+    text = ("# T\n<!-- INDEX:START -->\nSTALE_INDEX_LINE\n<!-- INDEX:END -->\n\n## A\n> about a\n\n```markdown\n"
             "<!-- INDEX:START -->\n## Example\n<!-- INDEX:END -->\n```\n\n## B\n> about b\n")
     p = tmp_path / "doc.md"
     p.write_text(text, encoding="utf-8")
     update_manual_index.build(p)
     out = p.read_text(encoding="utf-8")
-    assert "old" not in out and "## Example" in out
+    assert "STALE_INDEX_LINE" not in out and "## Example" in out
     assert out.count("| A | about a |") == 1 and out.count("| B | about b |") == 1
     update_manual_index.build(p)
     assert p.read_text(encoding="utf-8") == out
