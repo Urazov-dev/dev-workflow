@@ -7,3 +7,8 @@ requirements.txt
 package.json
 Cargo.toml
 pom.xml
+# example module names in the skill's catch-all rule
+time_format
+safe_names
+process_kill
+tests/helpers.py
