@@ -1,0 +1,39 @@
+{
+  "description": "Tells the session and every subagent where the plugin's scripts are. Rebuilds the line index of a Markdown file that has INDEX markers after Claude edits it.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python \"${CLAUDE_PLUGIN_ROOT}/hooks/session_context.py\" SessionStart || true",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python \"${CLAUDE_PLUGIN_ROOT}/hooks/session_context.py\" SubagentStart || true",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python \"${CLAUDE_PLUGIN_ROOT}/hooks/reindex_hook.py\" || true",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}

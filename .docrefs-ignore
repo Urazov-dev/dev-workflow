@@ -1,0 +1,2 @@
+# Names check_doc_refs.py must not look for in this repo: external libraries and files of the projects that use the plugin.
+TestClient             # FastAPI test client

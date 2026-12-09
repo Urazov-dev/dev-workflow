@@ -1,13 +1,16 @@
 """
 Rebuilds the index at the top of MANUAL.md (or another .md given as an argument): for every "## ..." section,
 its line range and a short summary (the section's first line that starts with "> ").
-An existing index block (any language) between the INDEX markers is replaced.
-Run: python update_manual_index.py [path_to_MANUAL.md]
+An existing index block (any language) between the INDEX markers is replaced. Line endings (LF / CRLF)
+are kept; the file is not rewritten when the index is already up to date.
+Run: python update_manual_index.py [path_to_doc.md]   (default: MANUAL.md in the current folder)
 """
 import sys
 from pathlib import Path
 
 START, END = "<!-- INDEX:START -->", "<!-- INDEX:END -->"
+FENCES = ("```", "~~~")  # code fences: headings and markers inside them are examples, not ours
+BOM = "\ufeff"
 HEADER = [
     START,
     "## Index",
@@ -23,20 +26,21 @@ HEADER = [
 
 
 def sections(lines):
-    """[(title, start_idx, summary)] for '## ' headings outside the index block and ``` fences."""
+    """[(title, start_idx, summary)] for '## ' headings outside the index block and code fences."""
     res, in_index, in_code = [], False, False
     for i, line in enumerate(lines):
         s = line.strip()
+        if s.startswith(FENCES) and not in_index:
+            in_code = not in_code
+            continue
+        if in_code:  # markers and headings inside a code fence are examples
+            continue
         if s == START:
             in_index = True
         elif s == END:
             in_index = False
             continue
-        if in_index:
-            continue
-        if s.startswith("```"):
-            in_code = not in_code
-        if in_code or not line.startswith("## "):
+        if in_index or not line.startswith("## "):
             continue
         summary = ""
         for nxt in lines[i + 1:i + 6]:
@@ -47,12 +51,33 @@ def sections(lines):
     return res
 
 
+def split_lines(text):
+    """Lines split on LF / CRLF only (str.splitlines would also split on U+2028, \\x0b, \\x0c and change the text)."""
+    lines = text.replace("\r\n", "\n").split("\n")
+    return lines[:-1] if lines and lines[-1] == "" else lines
+
+
+def markers(lines, marker):
+    """Line indexes of marker lines outside code fences (an example index inside a code block is not ours)."""
+    res, fence = [], False
+    for i, line in enumerate(lines):
+        if line.strip().startswith(FENCES):
+            fence = not fence
+        elif not fence and line.strip() == marker:
+            res.append(i)
+    return res
+
+
 def build(path):
-    lines = Path(path).read_text(encoding="utf-8").splitlines()
-    if START in lines or END in lines:
-        if lines.count(START) != 1 or lines.count(END) != 1 or lines.index(END) < lines.index(START):
+    raw = Path(path).read_bytes().decode("utf-8")
+    bom = BOM if raw.startswith(BOM) else ""
+    newline = "\r\n" if "\r\n" in raw else "\n"
+    lines = split_lines(raw[len(bom):])
+    starts, ends = markers(lines, START), markers(lines, END)
+    if starts or ends:
+        if len(starts) != 1 or len(ends) != 1 or ends[0] < starts[0]:
             raise ValueError(f"{path}: expected one {START} followed by one {END}; file left unchanged")
-        a, b = lines.index(START), lines.index(END)
+        a, b = starts[0], ends[0]
         lines = lines[:a] + lines[b + 1:]
         insert_at = a
     else:
@@ -76,15 +101,17 @@ def build(path):
     name = Path(path).name
     block = [h.format(name=name) for h in HEADER] + rows + [END]
     out = lines[:insert_at] + block + lines[insert_at:]
-    Path(path).write_text("\n".join(out) + "\n", encoding="utf-8")
-
-    # self-check: the headings really are on the listed lines
-    check = Path(path).read_text(encoding="utf-8").splitlines()
+    # self-check before writing: the headings really are on the listed lines
     for row, (title, _, _) in zip(rows, secs):
         start = int(row.split("|")[1].split("–")[0])
-        assert check[start - 1].rstrip() == f"## {title}", (row, check[start - 1])
-    print(f"Index updated: {len(secs)} sections, {len(check)} lines")
+        line = out[start - 1]
+        if not (line.startswith("## ") and line[3:].strip() == title):
+            raise ValueError(f"{path}: index row {row!r} points at {line!r}; file left unchanged")
+    new = bom + newline.join(out) + newline
+    if new != raw:  # an unchanged file keeps its mtime (editors and the reindex hook see no edit)
+        Path(path).write_bytes(new.encode("utf-8"))
+    print(f"Index updated: {len(secs)} sections, {len(out)} lines")
 
 
 if __name__ == "__main__":
-    build(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).with_name("MANUAL.md"))
+    build(sys.argv[1] if len(sys.argv) > 1 else Path("MANUAL.md"))
