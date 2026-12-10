@@ -12,7 +12,7 @@ description: Workflow rules for the user's projects. Use at the start of work in
 
 ## PROJECT_CONTEXT.md
 - Every project keeps its living context in `PROJECT_CONTEXT.md` at the repo root: summary, quick reference, decisions, history, code map, TODO, rules, and an "Agent notes" section.
-- "Agent notes" is how the shared agents learn a project; there are no per-project copies of them. It holds: stack and language, test framework and the exact test command, where tests live and their setup (env vars, fixtures), live services and ports never to touch, what to mock, review focus (shared state, injection points, private data, platform specifics), catch-all modules waiting to be split. Write it when the project starts; update it when any of these change. A project that really needs its own agent puts it in its `.claude/agents/`.
+- "Agent notes" is how the shared agents learn a project; there are no per-project copies of them. It holds: stack and language, test framework and the exact test command, where tests live and their setup (env vars, fixtures), live services and ports never to touch, what to mock, review focus (shared state, injection points, private data, platform specifics), catch-all modules waiting to be split, a flat layout waiting to be moved into feature folders. Write it when the project starts; update it when any of these change. A project that really needs its own agent puts it in its `.claude/agents/`.
 - The file is outside git (listed in `.gitignore`): it may hold private paths and plans.
 - It has a line index at the top between `<!-- INDEX:START -->` and `<!-- INDEX:END -->`. Read the index first, then only the line ranges you need. Never read the whole file.
 - Every `## ` section has a one-line `> ` summary right under the heading; the index is built from them.
@@ -55,6 +55,15 @@ Rules that follow from it:
 ### File headers and map
 - Every code file starts with a 5–10 line header comment in the language's usual form (docstring, `//` or `/** */` block, `#`): responsibility, layer, main functions or exports, dependencies, what breaks easily. No line numbers in it.
 - The context's code map names every module, its layer and what it owns; update it when modules change.
+
+### Folders by feature
+Group modules into folders (packages, directories) by feature, not by layer, and with no project-size threshold: the folder shows what a module is for, its header shows its layer.
+- A feature with two or more modules gets its own folder (`develop/`, `cull/`, `billing/`); a feature with one module may stay a file at the top level and moves into a folder when its second module appears.
+- Code used by several features goes into a folder named for what it holds (`io/`, `imaging/`, `storage/`), not into one feature's folder and not into a catch-all.
+- The top level keeps only the entry point, the transport and config that serve every feature (`main`, `cli`, `app`, `config`), and one-module features until their second module appears.
+- A folder holds its feature's modules of every layer. A feature's public modules are the ones other features are meant to call (its service and its data types); the rest are internals. Dependencies between features point at public modules, never at internals, and never in a cycle.
+- In languages where a folder is a package (a Python `__init__` file, a Go package), keep the package file small: exports only, no logic, no import-time side effects.
+- Moving existing flat modules into feature folders is its own change (branch, tests, review), not part of an unrelated change; until then list the flat layout in "Agent notes".
 
 ## Git flow (every change)
 1. New branch from an up-to-date `main` (`git pull` first; never commit on `main`).

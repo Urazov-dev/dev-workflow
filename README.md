@@ -20,6 +20,7 @@ from the "Agent notes" section of the project's `PROJECT_CONTEXT.md`.
 
 ## Changes
 
+- 0.3.0: modules are grouped into folders by feature, not by layer (no size threshold): a feature with two or more modules gets its own folder, shared code goes into a folder named for what it holds, the top level keeps only the entry point and shared transport. Moving an existing flat layout is its own change. The reviewer flags new modules placed outside their feature folder.
 - 0.2.2: the index header names the plugin scripts folder (`python "<scripts>/update_manual_index.py" <file>`) instead of a bare `python update_manual_index.py`, which failed in repos without a copy of the script; a file name with spaces or shell characters is quoted. Old headers are rewritten on the next reindex.
 - 0.2.1: the catch-all rule is defined by content, not by a list of names; it says where a helper goes, which layer a pure helper belongs to, how to treat existing catch-all modules (no new code, split as a separate change) and that test helpers are exempt. The reviewer applies the same rule.
 - 0.2.0: code-structure rules by layer (entry point, transport, service, shared state, adapters, config); file headers and the context's code map now name each module's layer — add it to existing projects when their modules are touched. The reviewer checks layer crossings; test-writer tests each layer on its own.
