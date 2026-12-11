@@ -15,13 +15,14 @@ test and review agents, project-context rules and documentation checks.
 | Index builder | `scripts/update_manual_index.py` | Line index of `## ` sections at the top of a long `.md` file. |
 | Stale-reference check | `scripts/check_doc_refs.py` | Names in backticks that no longer exist in the repo; JSON output. |
 | Quote check | `scripts/verify_quotes.py` | Every `Quote: <path> \| <line>` in a review must match the file verbatim; JSON output. |
-| Hooks | `hooks/hooks.json` | Name the scripts folder in the session and subagent context, and the agents' models in the session; rebuild the index after Claude edits a `.md` that has INDEX markers. |
+| Hooks | `hooks/hooks.json` | Name the scripts folder in the session and subagent context, and the agents' models in the session; block a `git commit` whose changed `.md` files have stale references; rebuild the index after Claude edits a `.md` that has INDEX markers. |
 
 The agents read project facts (how to run tests, live services to avoid, review focus)
 from the "Agent notes" section of the project's `PROJECT_CONTEXT.md`.
 
 ## Changes
 
+- 0.7.0: before Claude runs `git commit`, a hook checks the changed Markdown files (staged, unstaged or new) with `check_doc_refs.py` and blocks the commit with the list of stale references. Works in every project without installing git hooks; the hook's own errors never block.
 - 0.6.0: the reviewer has a re-check mode run after the findings are fixed: it confirms each finding against the current code, re-quotes it, checks the fixes for new bugs and updates the verdict, so the PR body matches what is merged. Mutation testing rule (which code the tests do not really check), run in `prune-tests` and on request, not on every change.
 - 0.5.0: CI and release rules: tests and the stack's linter / formatter run in GitHub Actions on each PR (on every system the code runs on), `main` merges only when they pass, each version gets a `v<version>` tag and release. Agents run the lint check named in "Agent notes". The plugin itself now has CI on Windows and Ubuntu, `ruff`, and automatic releases.
 - 0.4.3: `check_doc_refs.py` checks `./x` and `../x` references, resolved from the doc's folder (they must name that exact file; a path leaving the repo is skipped), and matches letter case exactly on disk, so a wrong-case reference fails on Windows as on Linux.
