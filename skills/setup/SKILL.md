@@ -1,6 +1,6 @@
 ---
 name: setup
-description: Chooses the models the dev-workflow service agents (test-writer, code-reviewer and future ones) run on and saves the choice for every project on this machine. Use when the user runs /dev-workflow:setup, asks to change the agents' models, or agrees to the session note's offer to run setup.
+description: Chooses the models the dev-workflow service agents (test-writer, code-reviewer and future ones) run on and the private repo that backs up every project's PROJECT_CONTEXT.md, and saves the choice for every project on this machine. Use when the user runs /dev-workflow:setup, asks to change the agents' models, or agrees to the session note's offer to run setup.
 ---
 
 # dev-workflow setup: models of the service agents
@@ -9,7 +9,7 @@ The choice is global (one file per machine, all projects); it is asked once, not
 Config file: `~/.claude/dev-workflow.json` (or the path in the `DEV_WORKFLOW_CONFIG` environment variable).
 
 ```json
-{"agents": {"test-writer": "haiku", "code-reviewer": "sonnet"}}
+{"agents": {"test-writer": "haiku", "code-reviewer": "sonnet"}, "context_backup": "D:/work/contexts"}
 ```
 
 Steps:
@@ -21,8 +21,9 @@ Steps:
    - Opus: strongest, most expensive.
    - Fable.
    Mark the current value. Allowed values are only `haiku`, `sonnet`, `opus`, `fable`: the Agent tool accepts nothing else. If the user names another vendor or a local model, explain the gateway route below: the gateway maps one of these four aliases to that model, and setup saves that alias, never the model's own name.
-4. Write the file as UTF-8 JSON, keeping keys you did not ask about. Create `~/.claude/` only if it is missing.
-5. Tell the user (in the language of the conversation) what is saved, and that the change applies from the next session (the session note is built at start); in this session pass the new models by hand.
+4. Context backup: ask once where the private contexts repo is cloned (key `"context_backup"`, an absolute folder path). If the user has none, offer to create one: `gh repo create <owner>/<name> --private --clone` in their projects folder, and confirm with `gh repo view <owner>/<name> --json visibility` that it is PRIVATE before saving the path. Never use a public repo: contexts hold private paths and plans.
+5. Write the file as UTF-8 JSON, keeping keys you did not ask about. Create `~/.claude/` only if it is missing.
+6. Tell the user (in the language of the conversation) what is saved, and that the change applies from the next session (the session note is built at start); in this session pass the new models by hand.
 
 Other vendors and local models:
 - Claude Code sends every request, subagents included, to one endpoint (`ANTHROPIC_BASE_URL`). A per-agent vendor needs a gateway in front of it (for example LiteLLM or claude-code-router) that maps model names to backends: `haiku` to a local model, `opus` to Anthropic, and so on. The plugin cannot install or configure the gateway; setup only picks the alias.
