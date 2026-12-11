@@ -7,19 +7,22 @@ test and review agents, project-context rules and documentation checks.
 
 | Part | Path | What it does |
 |---|---|---|
-| Agent `test-writer` | `agents/test-writer.md` | Writes and runs offline pytest tests for the edge cases of the pending change (Haiku). |
-| Agent `code-reviewer` | `agents/code-reviewer.md` | Reviews the change, writes `REVIEW.md` for the PR; every finding quotes real code (Haiku). |
+| Agent `test-writer` | `agents/test-writer.md` | Writes and runs offline tests for the risky edge cases of the pending change, within a test budget (default model Haiku). |
+| Agent `code-reviewer` | `agents/code-reviewer.md` | Reviews the change, writes `REVIEW.md` for the PR; every finding quotes real code (default model Haiku). |
 | Skill `project-context` | `skills/project-context/SKILL.md` | Rules: `PROJECT_CONTEXT.md` with a line index, English docs, git flow, no Claude attribution. |
+| Skill `setup` | `skills/setup/SKILL.md` | `/dev-workflow:setup`: picks the model of each service agent once per machine (`~/.claude/dev-workflow.json`). |
+| Skill `prune-tests` | `skills/prune-tests/SKILL.md` | `/dev-workflow:prune-tests`: one-off cleanup of a project's tests down to the test budget, as its own PR. |
 | Index builder | `scripts/update_manual_index.py` | Line index of `## ` sections at the top of a long `.md` file. |
 | Stale-reference check | `scripts/check_doc_refs.py` | Names in backticks that no longer exist in the repo; JSON output. |
 | Quote check | `scripts/verify_quotes.py` | Every `Quote: <path> \| <line>` in a review must match the file verbatim; JSON output. |
-| Hooks | `hooks/hooks.json` | Name the scripts folder in the session and subagent context; rebuild the index after Claude edits a `.md` that has INDEX markers. |
+| Hooks | `hooks/hooks.json` | Name the scripts folder in the session and subagent context, and the agents' models in the session; rebuild the index after Claude edits a `.md` that has INDEX markers. |
 
 The agents read project facts (how to run tests, live services to avoid, review focus)
 from the "Agent notes" section of the project's `PROJECT_CONTEXT.md`.
 
 ## Changes
 
+- 0.4.0: test budget for `test-writer` (every test guards a nameable risk, size follows the change, no tests of prose wording, no new tests for docs-only changes, parametrize copies, add to the module's existing test file, tidy touched files); "Agent notes" may tighten or override it. The reviewer flags tests that break the budget. New skills `setup` (models of the service agents, chosen once per machine; default Haiku; other vendors or local models through a gateway) and `prune-tests` (one-off cleanup of a project's tests, run only on request).
 - 0.3.0: modules are grouped into folders by feature, not by layer (no size threshold): a feature with two or more modules gets its own folder, shared code goes into a folder named for what it holds, the top level keeps only the entry point and shared transport. Moving an existing flat layout is its own change. The reviewer flags new modules placed outside their feature folder.
 - 0.2.2: the index header names the plugin scripts folder (`python "<scripts>/update_manual_index.py" <file>`) instead of a bare `python update_manual_index.py`, which failed in repos without a copy of the script; a file name with spaces or shell characters is quoted. Old headers are rewritten on the next reindex.
 - 0.2.1: the catch-all rule is defined by content, not by a list of names; it says where a helper goes, which layer a pure helper belongs to, how to treat existing catch-all modules (no new code, split as a separate change) and that test helpers are exempt. The reviewer applies the same rule.
@@ -35,6 +38,7 @@ claude plugin install dev-workflow@dev-workflow
 
 From a local clone: `claude plugin marketplace add <path-to-clone>`.
 After install the agents are `dev-workflow:test-writer` and `dev-workflow:code-reviewer`.
+Run `/dev-workflow:setup` once to choose their models (without it they run on Haiku); the choice applies to every project.
 Hooks run `python`, so Python 3.10+ must be on `PATH`.
 
 ## Doc tools by hand

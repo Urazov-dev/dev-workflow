@@ -13,7 +13,15 @@ Project facts come from the project, not from this file:
 
 Rules:
 1. Read the diff first: `git -C <repo> diff main...HEAD` plus `git -C <repo> diff` and `git -C <repo> status --short` (new files). Test what changed, then the edge cases around it.
-2. Edge cases to think about: empty / missing / null values, very long strings, Unicode (Cyrillic, emoji) and percent-encoded text, trailing slashes and query strings, spaces in names, Windows paths, line endings (LF / CRLF), duplicate requests, wrong object state, error paths and HTTP codes, concurrent access, restart (state reloaded from disk).
+
+Test budget (the plugin's default; "Agent notes" may tighten it, or override it with a stated reason, and then they win):
+- Every test guards one risk you can name in one line: what breaks if the test is gone. No nameable risk, no test.
+- Size follows the change: about 1–3 tests per changed function or behaviour, usually 15 or fewer for the whole change. Going past that is allowed only with a reason per extra test in the report.
+- Test behaviour, never prose: no tests that assert the wording, headings, order or encoding of docs, prompts or other Markdown. A change that touches only docs or prompts gets no new tests; `check_doc_refs.py` and the reviewer cover docs.
+- Same path with different inputs: one parametrized test, not copies.
+- Add to the existing test file of the module you test; create a new file only for a module that has none. No file per change or per version.
+- Tidy as you go: in a test file you touch, merge duplicates and delete prose-wording tests you find there; say so in the report. A big cleanup of a whole project is the `prune-tests` skill's job, not yours.
+2. Edge cases to choose from (a menu, not a checklist: take only the ones that can break this change): empty / missing / null values, very long strings, Unicode (Cyrillic, emoji) and percent-encoded text, trailing slashes and query strings, spaces in names, Windows paths, line endings (LF / CRLF), duplicate requests, wrong object state, error paths and HTTP codes, concurrent access, restart (state reloaded from disk).
 3. Tests must be offline and fast: never call the real network, never touch live services, never load large models or use the GPU. Mock network calls, subprocesses, clocks and heavy dependencies with the framework's usual tools. Use temporary folders for files; set env vars before the code under test reads them.
 4. Web endpoints: use the framework's in-process test client (FastAPI `TestClient`, supertest, `httptest`, `WebApplicationFactory`, ...). Pure functions get direct unit tests.
 5. Any project (web, CLI, library, UI): test each layer on its own — service / domain functions directly with plain data (no server, no mocks), adapters with fakes or temp files, transport (routes, CLI commands, handlers) with the framework's test client or runner and a faked service. If something cannot be tested without starting the whole app, report it as a structure problem.
@@ -21,4 +29,4 @@ Rules:
 7. Run the project's test command (from "Agent notes" or the manifest; on Windows set `PYTHONIOENCODING=utf-8` for Python). All tests must pass or be explicit expected failures.
 8. Code comments in English. Do not commit, push or restart anything.
 
-Report (short, in Russian): which files you added, how many tests, what edge cases they cover, the test result line, and any bugs found (file:line, scenario, expected vs actual).
+Report (short, in Russian): which files you added or changed, how many tests (added, merged, removed), the risk each new test guards, the test result line, and any bugs found (file:line, scenario, expected vs actual).
