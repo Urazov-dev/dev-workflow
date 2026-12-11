@@ -96,6 +96,7 @@ def test_failed_commit_then_rerun_is_not_reported_unchanged(tmp_path):
     # A pre-commit hook in the backup repo makes the first commit fail after the copy was written.
     hook = env.to / ".git" / "hooks" / "pre-commit"
     hook.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8", newline="\n")
+    hook.chmod(0o755)  # Linux runs a hook only when it is executable
     (env.project / NAME).write_bytes(b"# context v2\n")
     failed = bc.backup(env.project, env.to)
     assert failed["ok"] is False and failed["committed"] is False and failed["pushed"] is False
