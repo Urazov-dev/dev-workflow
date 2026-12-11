@@ -16,8 +16,9 @@ The test rules are in the `test-writer` agent of this plugin ("Test budget"); th
    - duplicates: the same path through the code with different literals (merge into one parametrized test, or keep one);
    - tests of private details that block refactoring while the public behaviour is already covered;
    - tests whose risk you cannot name in one line ("what breaks if this test is gone").
+   - test files not named after one module (a file per change or version, a file covering several modules): their tests move to the module's own file.
    Keep: tests of real bugs found earlier (an `xfail` or a regression test with a reason), error paths, data-loss and security paths, Windows path / encoding cases the project needs.
 4. Show the user a short plan in Russian before deleting anything: per file, how many tests go, how many merge, how many stay, with the reason classes. Wait for their approval; apply only what they approve.
-5. Apply: delete and merge tests, move scattered tests of one module into that module's test file. Do not change application code.
+5. Apply: delete and merge tests; move each test into the file of the module it tests, named after it (`test_<module>.py`, `<module>.test.ts`, `<module>_test.go`, ...), splitting files that cover several modules; shared fixtures go to the framework's shared place. Do not change application code.
 6. Run the tests: all pass (or keep the existing expected failures). Report count and time before and after.
 7. Agent `code-reviewer` checks that coverage of behaviour did not drop (a removed test that guarded a real path is a finding). Then commit, PR with `REVIEW.md` as body, merge, update the context ("Agent notes": test count, rules) and reindex.

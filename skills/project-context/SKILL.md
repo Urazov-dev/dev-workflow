@@ -54,7 +54,7 @@ Rules that follow from it:
 
 ### File headers and map
 - Every code file starts with a 5–10 line header comment in the language's usual form (docstring, `//` or `/** */` block, `#`): responsibility, layer, main functions or exports, dependencies, what breaks easily. No line numbers in it.
-- The context's code map names every module, its layer and what it owns; update it when modules change.
+- The context's code map names every module, its layer, what it owns and its test file; update it when modules change. Add the test file to existing maps when their modules are touched.
 
 ### Folders by feature
 Group modules into folders (packages, directories) by feature, not by layer, and with no project-size threshold: the folder shows what a module is for, its header shows its layer.
@@ -81,7 +81,7 @@ Group modules into folders (packages, directories) by feature, not by layer, and
 - A project that needs another model for one agent says so in "Agent notes"; that wins over the global config.
 
 ## Tests
-- The test budget is in the `test-writer` agent: every test guards a nameable risk, size follows the change, behaviour not prose, no new tests for docs-only changes, parametrize copies, add to the module's existing test file.
+- The test budget is in the `test-writer` agent: every test guards a nameable risk, size follows the change, behaviour not prose, no new tests for docs-only changes, parametrize copies, one test file per module named after it (`test_<module>.py`, `<module>.test.ts`, `<module>_test.go`, ...), so a module's tests are found by name without searching.
 - "Agent notes" may tighten these rules, or override them with a stated reason; then they win.
 - Existing tests are tidied as files are touched; a whole-project cleanup is `/dev-workflow:prune-tests`, run only when the user asks.
 
