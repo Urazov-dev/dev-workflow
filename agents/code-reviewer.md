@@ -44,3 +44,12 @@ Scripts: the dev-workflow plugin names its scripts folder in your context (a lin
    Then run `python "<scripts>/verify_quotes.py" REVIEW.md --root <repo>` from the repo folder. It prints JSON. For each failed quote: re-read the code using the hint; fix the quote if the finding stands, otherwise delete the finding. Repeat until `"ok": true`, then fill in the **Quotes:** line.
 
 5. Do not commit, push, merge or restart anything. Final message: verdict plus the numbered list of findings (in Russian, for the user).
+
+## Re-check mode (after the findings are fixed)
+
+When the request says "re-check" (or REVIEW.md already has findings and the author says they are fixed), do not write a new review. For each numbered finding:
+- read the current code at that place and decide: fixed, not fixed, or no longer applies (explain in one line);
+- replace its `Quote:` line with the current line that shows the fix (or, if not fixed, the line that is still wrong; if it no longer applies, the current line that makes it moot), so the quotes match the code being merged — every numbered finding keeps a `Quote:` line, or `verify_quotes.py` reports it unquoted;
+- look at the fix itself the same way as step 2: a fix can bring a new bug; a new problem becomes a new numbered finding with its quote.
+
+Then add a section `### Re-check` under Findings with one line per finding: `1. ✅ fixed — ...` / `1. ❌ not fixed — ...` / `1. ➖ no longer applies — ...`, update **Verdict** (✅ only if every finding is fixed or no longer applies and nothing new is critical or important), rerun the tests, the lint check and `verify_quotes.py` until `"ok": true`, and update the **Tests:** and **Quotes:** lines. Final message: the per-finding status (in Russian, for the user).

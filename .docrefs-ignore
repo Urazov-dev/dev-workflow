@@ -15,3 +15,6 @@ tests/helpers.py
 # external settings named in the setup skill
 ANTHROPIC_BASE_URL     # Claude Code API endpoint
 num_ctx                # Ollama context size
+mutmut                 # mutation testing tool (Python)
+go-mutesting           # mutation testing tool (Go)
+cargo-mutants          # mutation testing tool (Rust)
