@@ -41,7 +41,7 @@ def check(review_path, root):
     failed = []
     for finding, line_no, rel, text in quotes:
         item = {"finding": finding, "review_line": line_no, "path": rel, "quote": text}
-        path = (root / rel).resolve()
+        path = (root / rel.replace("\\", "/")).resolve()  # a Windows-style quote path works on Linux too
         if root not in path.parents and path != root:
             failed.append({**item, "reason": "path outside the repo", "hint": "use a path relative to the repo root"})
             continue
