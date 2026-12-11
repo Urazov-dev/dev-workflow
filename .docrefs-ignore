@@ -12,3 +12,6 @@ time_format
 safe_names
 process_kill
 tests/helpers.py
+# external settings named in the setup skill
+ANTHROPIC_BASE_URL     # Claude Code API endpoint
+num_ctx                # Ollama context size

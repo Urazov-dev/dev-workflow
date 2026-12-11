@@ -74,6 +74,17 @@ Group modules into folders (packages, directories) by feature, not by layer, and
 6. Restart the live service only if the project has one and nothing is running in it: check its job queue first; if work is queued or running, ask the user when to restart.
 7. Update `PROJECT_CONTEXT.md` and rebuild the index; run `check_doc_refs.py`.
 
+## Service agents and models
+- Service agents: `test-writer`, `code-reviewer` and any later agent of this plugin. Their model is chosen once per machine with `/dev-workflow:setup` and saved in `~/.claude/dev-workflow.json`; it is not asked per project.
+- The session note "dev-workflow models: ..." says which `model` to pass when calling each agent; pass it. The `model` of the call overrides the `model:` pinned in the agent file; an agent not listed runs on its default (`haiku`).
+- No config yet: before the first service-agent call of a session, offer the user once (once per session, until setup has run) to run `/dev-workflow:setup`; if they decline or cannot answer, call the agents without a model.
+- A project that needs another model for one agent says so in "Agent notes"; that wins over the global config.
+
+## Tests
+- The test budget is in the `test-writer` agent: every test guards a nameable risk, size follows the change, behaviour not prose, no new tests for docs-only changes, parametrize copies, add to the module's existing test file.
+- "Agent notes" may tighten these rules, or override them with a stated reason; then they win.
+- Existing tests are tidied as files are touched; a whole-project cleanup is `/dev-workflow:prune-tests`, run only when the user asks.
+
 ## No Claude attribution
 - Never add `Co-Authored-By: Claude`, "Generated with Claude Code", session links or similar lines to commits, PRs, issues or comments.
 - Commits are authored only by the user's git identity; Claude never appears as a contributor.
