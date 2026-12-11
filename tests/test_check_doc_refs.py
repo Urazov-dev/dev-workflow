@@ -1,6 +1,7 @@
 """Tests for scripts/check_doc_refs.py: what counts as a reference, where it is looked up, what is skipped
 (fences, docrefs:off, .docrefs-ignore, the generated index block) and the CLI contract."""
 import json
+import os
 
 import pytest
 
@@ -197,3 +198,79 @@ def test_plugin_docs_have_no_stale_references():
             "agents/test-writer.md", "agents/code-reviewer.md"]
     proc = run(SCRIPTS / "check_doc_refs.py", [*docs, "--root", str(ROOT)], cwd=ROOT)
     assert proc.returncode == 0, proc.stdout.decode("utf-8")
+
+
+# --- ./x and ../x: resolved from the doc's folder, exact file only ------------
+
+@pytest.mark.parametrize("doc, span, expected", [
+    ("docs/DOC.md", "../app/worker.py", []),              # up one folder, then a tracked file
+    ("docs/DOC.md", "./guide.md", []),                    # same folder (docs/guide.md is tracked)
+    ("docs/DOC.md", "..\\app\\worker.py", []),            # Windows separators
+    ("docs/DOC.md", ".\\guide.md", []),
+    ("docs/DOC.md", "../app/jobs/../worker.py", []),      # normalized before the lookup
+    ("docs/DOC.md", "../app/gone.py", ["../app/gone.py"]),  # missing: reported with the original span
+    ("docs/DOC.md", "./worker.py", ["./worker.py"]),      # bare name from app/ must not match here (exact only)
+    ("docs/DOC.md", "../../x.py", []),                    # leaves the repo: skipped, not counted
+    ("DOC.md", ".\\app\\worker.py", []),                  # root doc, Windows separators
+    ("DOC.md", "./app/gone.py", ["./app/gone.py"]),
+    ("DOC.md", "./worker.py", ["./worker.py"]),           # worker.py only in app/
+    ("DOC.md", "../README.md", []),                       # root doc: ../ leaves the repo, skipped
+])
+def test_relative_ref_resolved_from_doc_folder(tmp_path, doc, span, expected):
+    root = git_repo(tmp_path / "repo", {**BASE_FILES, "docs/guide.md": "# guide\n"})
+    write(root / doc, f"Ref: `{span}`\n")
+    res = check_doc_refs.check([doc], root)
+    assert refs(res) == expected
+    assert res["ok"] is (not expected)
+    if span == "../../x.py":
+        assert res["checked"] == 0
+
+
+# --- disk check matches letter case of every part ------------------------------
+
+@pytest.mark.parametrize("doc, span, ok", [
+    ("DOC.md", "notes/draft.md", True),                  # right case, untracked on disk
+    ("DOC.md", "Notes/Draft.md", False),                 # wrong case of an untracked file
+    ("DOC.md", "NOTES/draft.md", False),
+    ("DOC.md", "./notes/draft.md", True),
+    ("DOC.md", "./Notes/Draft.md", False),
+    ("docs/DOC.md", "../notes/draft.md", True),
+    ("docs/DOC.md", "../Notes/Draft.md", False),
+    ("docs/DOC.md", "./guide.md", True),                 # right case, tracked
+    ("docs/DOC.md", "./GUIDE.md", False),                # wrong case of a tracked file
+])
+def test_disk_check_matches_letter_case(tmp_path, doc, span, ok):
+    root = git_repo(tmp_path / "repo", {**BASE_FILES, "docs/guide.md": "# guide\n"})
+    write(root / "notes" / "draft.md", "untracked draft\n")  # on disk only, never git-added
+    write(root / doc, f"Ref: `{span}`\n")
+    res = check_doc_refs.check([doc], root)
+    assert refs(res) == ([] if ok else [span])
+    assert res["ok"] is ok
+
+
+@pytest.mark.parametrize("ref, ok", [
+    ("./my_data", True),            # existing folder with "_": a path, not an identifier
+    ("./my_data/", True),
+    ("./gone_data", False),
+    ("./ignored_gone.py", True),    # listed in .docrefs-ignore as written
+])
+def test_relative_folders_and_ignore(repo, ref, ok):
+    (repo / "my_data").mkdir()
+    write(repo / ".docrefs-ignore", "./ignored_gone.py\n")
+    assert missing(repo, f"See `{ref}`.\n")["ok"] is ok
+
+
+def test_disk_names_compared_in_nfc(repo):
+    import unicodedata
+    nfd = unicodedata.normalize("NFD", "café.md")
+    (repo / nfd).write_text("x\n", encoding="utf-8")  # macOS may store names decomposed
+    assert missing(repo, f"See `{unicodedata.normalize('NFC', 'café.md')}`.\n")["ok"] is True
+
+
+def test_broken_symlink_is_reported(repo):
+    try:
+        os.symlink(repo / "nowhere.md", repo / "link.md")
+    except (OSError, NotImplementedError):
+        pytest.skip("symlinks need privileges on this system")
+    assert refs(missing(repo, "See `./link.md`.\n")) == ["./link.md"]
+
