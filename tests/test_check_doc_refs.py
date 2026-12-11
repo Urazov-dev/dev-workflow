@@ -41,14 +41,38 @@ def test_missing_file_reported_with_line(repo):
     assert "hint" in res
 
 
+@pytest.mark.parametrize("ref, ok", [
+    ("jobs/worker.py", True),          # tail of app/jobs/worker.py on a folder boundary
+    ("old/worker.py", False),          # wrong folder: a moved file must be reported
+    ("obs/worker.py", False),          # tail not on a folder boundary
+    ("x/app/jobs/worker.py", False),   # longer than the tracked path
+])
+def test_file_ref_must_match_tracked_path_or_folder_tail(repo, ref, ok):
+    res = missing(repo, f"See `{ref}`.\n")
+    assert refs(res) == ([] if ok else [ref])
+
+
+def test_cyrillic_tracked_path_matches(tmp_path):
+    root = git_repo(tmp_path / "repo", {"доки/заметки.py": "x = 1\n"})
+    (root / "доки/заметки.py").unlink()  # still in the git index: only the tracked-path match can pass it
+    assert missing(root, "See `доки/заметки.py`.\n")["ok"] is True
+
+
 @pytest.mark.parametrize("rel", ["notes/draft.md", "app.env"])  # untracked; gitignored but local
 def test_file_on_disk_but_not_tracked_passes(repo, rel):
     write(repo / rel, "x\n")
     assert missing(repo, f"See `{rel}`.\n")["ok"] is True
 
 
-def test_runtime_file_named_in_code_passes(repo):
-    assert missing(repo, "Queue state is kept in `jobs_state.json`.\n")["ok"] is True
+@pytest.mark.parametrize("code, ref, ok", [
+    ("STATE = 'jobs_state.json'\n", "jobs_state.json", True),            # bare runtime name
+    ("STATE = 'data/state.json'\n", "data/state.json", True),            # runtime path written whole
+    ("STATE = os.path.join('data', 'state.json')\n", "data/state.json", True),  # runtime path built from parts
+    ("CMD = 'python tools/worker.py'\n", "old/worker.py", False),        # bare name in code must not save a wrong folder
+])
+def test_runtime_file_named_in_code(tmp_path, code, ref, ok):
+    root = git_repo(tmp_path / "repo", {"app/worker.py": "x = 1\n", "app/run.py": code})
+    assert missing(root, f"See `{ref}`.\n")["ok"] is ok
 
 
 def test_file_name_in_code_matches_whole_name_only(tmp_path):

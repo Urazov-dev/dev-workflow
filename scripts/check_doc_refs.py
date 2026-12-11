@@ -1,7 +1,9 @@
 """
 Finds stale references in Markdown docs: names in `backticks` that look like code (file paths, snake_case,
-UPPER_CASE settings, CamelCase classes, name()) and no longer exist in the repo. Files are checked by path or
-by file name among git-tracked files, on disk, or as a name the code uses (runtime files); identifiers by a whole-word search in tracked code files.
+UPPER_CASE settings, CamelCase classes, name()) and no longer exist in the repo. A bare file name matches any
+tracked file of that name; a path with folders must equal a tracked path or its tail (`jobs/x.py` matches
+`app/jobs/x.py`, `old/x.py` does not), so a moved file is reported. Files also pass when present on disk or named
+in the code (runtime files: a bare name by name, a path with folders written whole or built from quoted parts); identifiers by a whole-word search in tracked code files.
 Skipped: fenced code blocks, the generated <!-- INDEX:START --> ... <!-- INDEX:END --> block, absolute or external
 paths, text between <!-- docrefs:off --> and <!-- docrefs:on --> (e.g. history), names listed in .docrefs-ignore
 (one per line, # comments).
@@ -29,11 +31,29 @@ SPAN_RE = re.compile(r"`([^`\n]+)`")
 def tracked(root):
     """Git-tracked files of the repo (falls back to all files when git is unavailable)."""
     try:
-        out = subprocess.run(["git", "-C", str(root), "ls-files"], capture_output=True, text=True,
-                             encoding="utf-8", check=True).stdout
-        return [l for l in out.splitlines() if l]
+        out = subprocess.run(["git", "-C", str(root), "-c", "core.quotepath=off", "ls-files", "-z"],
+                             capture_output=True, text=True, encoding="utf-8", check=True).stdout
+        return [l for l in out.split("\0") if l]  # -z: no quoting of non-ASCII names, no newline splitting
     except (OSError, subprocess.CalledProcessError):
         return [str(p.relative_to(root)).replace("\\", "/") for p in root.rglob("*") if p.is_file()]
+
+
+def path_known(name, files, names):
+    """A bare name matches any tracked file name; a path with folders must equal a tracked path or its tail."""
+    if "/" not in name:
+        return name in names
+    return name in names or any(f.endswith("/" + name) for f in files)
+
+
+def named_in_code(name, code):
+    """A runtime file the code creates: a bare name by name; a path with folders written whole, or built from
+    parts (its file name appears and every folder appears as a quoted string, as in os.path.join('data', 'x.json'))."""
+    def word(s):
+        return re.search(rf"(?<![\w.-]){re.escape(s)}(?![\w-])", code) is not None
+    if "/" not in name:
+        return word(name)
+    *folders, base = name.split("/")
+    return word(name) or (word(base) and all(re.search(rf"[\"']{re.escape(f)}[\"']", code) for f in folders))
 
 
 def kind_of(span):
@@ -105,8 +125,8 @@ def check(docs, root):
             checked += 1
             if name not in seen:
                 if kind == "file":  # tracked, present on disk (untracked) or named in code (runtime files)
-                    seen[name] = (name in names or Path(name).name in names or (root / name).exists()
-                                  or re.search(rf"(?<![\w.-]){re.escape(Path(name).name)}(?![\w-])", code) is not None)
+                    seen[name] = (path_known(name, files, names) or (root / name).exists()
+                                  or named_in_code(name, code))
                 else:
                     seen[name] = re.search(rf"(?<![\w]){re.escape(name)}(?![\w])", code) is not None
             if not seen[name]:
