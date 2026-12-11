@@ -22,7 +22,7 @@ description: Workflow rules for the user's projects. Use at the start of work in
 ## Doc tools (scripts folder of this plugin)
 The plugin names its scripts folder in the session context ("dev-workflow plugin: scripts folder is ..."); below it is `<scripts>`.
 - `python "<scripts>/update_manual_index.py" <file.md>`: rebuilds the line index. A hook already runs it after every Edit / Write of a `.md` file that has the INDEX markers; run it by hand after edits made another way.
-- `python "<scripts>/check_doc_refs.py" [docs] --root <repo>`: names in backticks that no longer exist in the repo (stale docs). JSON output. History goes between `<!-- docrefs:off -->` and `<!-- docrefs:on -->`; external names go to `.docrefs-ignore`.
+- `python "<scripts>/check_doc_refs.py" [docs] --root <repo>`: names in backticks that no longer exist in the repo (stale docs). JSON output. A hook runs it on the changed `.md` files before every `git commit` Claude makes and blocks the commit until they are fixed. History goes between `<!-- docrefs:off -->` and `<!-- docrefs:on -->`; external names go to `.docrefs-ignore`.
 - `python "<scripts>/verify_quotes.py" REVIEW.md --root <repo>`: checks that every review finding quotes real code.
 - Before recommending a name from docs or memory, check that it exists.
 
