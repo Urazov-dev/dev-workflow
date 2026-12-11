@@ -3,7 +3,9 @@ Finds stale references in Markdown docs: names in `backticks` that look like cod
 UPPER_CASE settings, CamelCase classes, name()) and no longer exist in the repo. A bare file name matches any
 tracked file of that name; a path with folders must equal a tracked path or its tail (`jobs/x.py` matches
 `app/jobs/x.py`, `old/x.py` does not), so a moved file is reported. Files also pass when present on disk or named
-in the code (runtime files: a bare name by name, a path with folders written whole or built from quoted parts); identifiers by a whole-word search in tracked code files.
+in the code (runtime files: a bare name by name, a path with folders written whole or built from quoted parts).
+`./x` and `../x` are resolved from the doc's folder and must name that exact file (outside the repo: skipped).
+The disk check matches letter case exactly, so a wrong-case reference fails on Windows as it does on Linux; identifiers by a whole-word search in tracked code files.
 Skipped: fenced code blocks, the generated <!-- INDEX:START --> ... <!-- INDEX:END --> block, absolute or external
 paths, text between <!-- docrefs:off --> and <!-- docrefs:on --> (e.g. history), names listed in .docrefs-ignore
 (one per line, # comments).
@@ -12,6 +14,9 @@ Run: python check_doc_refs.py [doc.md ...] [--root <repo>]   (default: MANUAL.md
 """
 import argparse
 import json
+import os
+import posixpath
+import unicodedata
 import re
 import subprocess
 import sys
@@ -43,6 +48,36 @@ def path_known(name, files, names):
     if "/" not in name:
         return name in names
     return name in names or any(f.endswith("/" + name) for f in files)
+
+
+def resolve_relative(span, doc):
+    """(path, exact): `./x` / `../x` resolved from the doc's folder to a repo-relative path, exact=True;
+    (None, True) when it leaves the repo; other spans come back unchanged with exact=False."""
+    s = span.strip().replace("\\", "/")
+    if not s.startswith(("./", "../")):
+        return span, False
+    joined = posixpath.normpath(posixpath.join(posixpath.dirname(doc.replace("\\", "/")), s))
+    return (None if joined == ".." or joined.startswith("../") else joined), True
+
+
+def exists_exact(root, rel, listings=None):
+    """Like (root / rel).exists(), but every path part must match letter case (Windows and macOS ignore it).
+    Names are compared in NFC (macOS may store NFD). listings caches folder listings across calls."""
+    listings = {} if listings is None else listings
+    cur = Path(root)
+    for part in rel.split("/"):
+        if part in ("", "."):
+            continue
+        if cur not in listings:
+            try:
+                listings[cur] = {unicodedata.normalize("NFC", n): n for n in os.listdir(cur)}
+            except OSError:
+                listings[cur] = {}
+        real = listings[cur].get(unicodedata.normalize("NFC", part))
+        if real is None:
+            return False
+        cur = cur / real
+    return cur.exists()  # a broken symlink is listed but does not exist
 
 
 def named_in_code(name, code):
@@ -112,25 +147,33 @@ def check(docs, root):
     ignore = set()
     if ignore_file.is_file():
         ignore = {l.split("#")[0].strip() for l in ignore_file.read_text(encoding="utf-8").splitlines()} - {""}
-    missing, checked, seen, absent = [], 0, {}, []
+    missing, checked, seen, absent, listings = [], 0, {}, [], {}
     for doc in docs:
         p = root / doc
         if not p.is_file():
             absent.append(doc)
             continue
         for n, span in refs(p.read_text(encoding="utf-8", errors="replace")):  # a non-UTF-8 doc still gives JSON
-            kind, name = kind_of(span)
-            if not kind or name in ignore:
+            resolved, exact = resolve_relative(span, doc)  # exact: ./ or ../, that file, no name or tail matching
+            if resolved is None:  # ../ leaving the repo: external
+                continue
+            kind, name = kind_of(resolved)
+            if exact and kind == "ident":  # ./my_data is a path (file or folder), never an identifier
+                kind = "file"
+            if not kind or name in ignore or span.strip() in ignore:
                 continue
             checked += 1
-            if name not in seen:
-                if kind == "file":  # tracked, present on disk (untracked) or named in code (runtime files)
-                    seen[name] = (path_known(name, files, names) or (root / name).exists()
-                                  or named_in_code(name, code))
+            key = (name, exact)
+            if key not in seen:
+                if kind == "file" and exact:
+                    seen[key] = name in files or exists_exact(root, name, listings)
+                elif kind == "file":  # tracked, present on disk (untracked) or named in code (runtime files)
+                    seen[key] = (path_known(name, files, names) or exists_exact(root, name, listings)
+                                 or named_in_code(name, code))
                 else:
-                    seen[name] = re.search(rf"(?<![\w]){re.escape(name)}(?![\w])", code) is not None
-            if not seen[name]:
-                missing.append({"doc": doc, "line": n, "ref": name, "kind": kind})
+                    seen[key] = re.search(rf"(?<![\w]){re.escape(name)}(?![\w])", code) is not None
+            if not seen[key]:
+                missing.append({"doc": doc, "line": n, "ref": span.strip() if exact else name, "kind": kind})
     return {"ok": not missing and not absent, "checked": checked, "missing": missing,
             **({"docs_not_found": absent} if absent else {}),
             **({"hint": "fix or remove the reference; history: wrap in <!-- docrefs:off/on -->; "
