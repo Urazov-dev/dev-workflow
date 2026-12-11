@@ -23,6 +23,7 @@ from the "Agent notes" section of the project's `PROJECT_CONTEXT.md`.
 
 ## Changes
 
+- 0.10.0: `prune-tests` checks for lost tests with a branch-coverage diff (before and after the cleanup) plus a few hand mutations on error, data-loss and security paths, instead of `mutmut`, which does not run on Windows and is slow. Mutation tools (Stryker, `cargo-mutants`, `cosmic-ray`) run only on request.
 - 0.9.0: CI only for public repos (free hosted runners); a private repo gets no GitHub Actions CI, runs tests and lint locally before merge, and notes this in its context "Agent notes".
 - 0.8.0: `PROJECT_CONTEXT.md` backup: `scripts/backup_context.py` copies it into a private contexts repo (one folder per project), commits and pushes; `--restore` brings it back into a project that lost it. `/dev-workflow:setup` asks for the repo (and can create it as private); git-flow step 7 runs the backup.
 - 0.7.0: before Claude runs `git commit`, a hook checks the changed Markdown files (staged, unstaged or new) with `check_doc_refs.py` and blocks the commit with the list of stale references. Works in every project without installing git hooks; the hook's own errors never block.

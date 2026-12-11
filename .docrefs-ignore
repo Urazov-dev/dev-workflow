@@ -15,6 +15,9 @@ tests/helpers.py
 # external settings named in the setup skill
 ANTHROPIC_BASE_URL     # Claude Code API endpoint
 num_ctx                # Ollama context size
-mutmut                 # mutation testing tool (Python)
-go-mutesting           # mutation testing tool (Go)
+mutmut                 # mutation testing tool (Python), named as not used
+cosmic-ray             # mutation testing tool (Python)
+c8                     # JS coverage tool
+coverlet               # .NET coverage tool
+cargo llvm-cov         # Rust coverage tool
 cargo-mutants          # mutation testing tool (Rust)
