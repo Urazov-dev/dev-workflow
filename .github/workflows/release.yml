@@ -1,0 +1,38 @@
+# After CI passes on a push to main: if the version in .claude-plugin/plugin.json has no tag yet, tag that commit
+# and publish a release whose notes are the version's line from the README "Changes" list.
+name: Release
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+permissions:
+  contents: write
+concurrency:
+  group: release
+  cancel-in-progress: false
+jobs:
+  release:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+      - name: Tag and release the manifest version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          version=$(python -c "import json; print(json.load(open('.claude-plugin/plugin.json'))['version'])")
+          tag="v$version"
+          if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+            echo "$tag exists, nothing to do"; exit 0
+          fi
+          notes=$(grep -m1 -- "^- $version: " README.md | sed "s/^- $version: //")
+          if [ -z "$notes" ]; then
+            echo "::warning::README has no '- $version:' line under Changes; release notes are a placeholder"
+            notes="Release $version"
+          fi
+          gh release create "$tag" --target "$SHA" --title "$tag" --notes "$notes"

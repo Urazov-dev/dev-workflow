@@ -7,6 +7,7 @@ Exports: ALIASES, DEFAULT, config_path(), load_config(path) -> (agents dict | No
 Breaks easily: unknown aliases and odd agent names must be dropped, never passed on (the names go into the
 session context verbatim, the Agent tool rejects unknown aliases); never raises.
 """
+
 import json
 import os
 import re
@@ -42,4 +43,3 @@ def load_config(path):
     good = {k: v for k, v in agents.items() if AGENT_NAME.fullmatch(k) and isinstance(v, str) and v in ALIASES}
     bad = sorted(repr(k)[:42] if not AGENT_NAME.fullmatch(k) else k for k in agents if k not in good)
     return good, (f"ignored entries: {', '.join(bad)}" if bad else None)
-

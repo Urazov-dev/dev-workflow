@@ -1,5 +1,6 @@
 """Tests for scripts/update_manual_index.py: index rows and ranges, summaries, fences, replacing old blocks,
 broken markers, line endings / BOM / no-op rewrites, the rebuild command in the header, and the CLI."""
+
 import os
 
 import pytest
@@ -8,9 +9,7 @@ import update_manual_index
 from helpers import SCRIPTS, assert_ranges_point_at_headings, rows_of, run, write
 
 START, END = update_manual_index.START, update_manual_index.END
-BASE_DOC = ("# Title\n\nintro text\n\n"
-            "## Alpha\n> Alpha summary\nbody a\n\n"
-            "## Beta\nbody b\n> Beta summary\n")
+BASE_DOC = "# Title\n\nintro text\n\n## Alpha\n> Alpha summary\nbody a\n\n## Beta\nbody b\n> Beta summary\n"
 
 
 def build(tmp_path, text, name="MANUAL.md", **kw):
@@ -33,15 +32,21 @@ def test_block_goes_after_title_and_rows_point_at_headings(tmp_path):
     assert_ranges_point_at_headings(text)
 
 
-@pytest.mark.parametrize("doc, expected", [
-    ("# T\n\n## Gamma\nno quote here\n", [("Gamma", "")]),
-    ("# T\n\n## D\na\nb\nc\nd\n> just in time\n", [("D", "just in time")]),
-    ("# T\n\n## D\na\nb\nc\nd\ne\n> too late\n", [("D", "")]),
-    ("# Транскрипция\n\n## 1. Обзор и файлы\n> Что это и где лежит.\n", [("1. Обзор и файлы", "Что это и где лежит.")]),
-    ("## Alpha\n> a\nbody\n\n## Beta\nb\n", [("Alpha", "a"), ("Beta", "")]),        # no title line
-    ("# T\n\n## Alpha   \n> a\n\n##  Spaced\n> s\n", [("Alpha", "a"), ("Spaced", "s")]),
-    ("# T\n\n## Real\n> r\n```\n## not a section\n```\n~~~\n## fake\n~~~\n", [("Real", "r")]),
-])
+@pytest.mark.parametrize(
+    "doc, expected",
+    [
+        ("# T\n\n## Gamma\nno quote here\n", [("Gamma", "")]),
+        ("# T\n\n## D\na\nb\nc\nd\n> just in time\n", [("D", "just in time")]),
+        ("# T\n\n## D\na\nb\nc\nd\ne\n> too late\n", [("D", "")]),
+        (
+            "# Транскрипция\n\n## 1. Обзор и файлы\n> Что это и где лежит.\n",
+            [("1. Обзор и файлы", "Что это и где лежит.")],
+        ),
+        ("## Alpha\n> a\nbody\n\n## Beta\nb\n", [("Alpha", "a"), ("Beta", "")]),  # no title line
+        ("# T\n\n## Alpha   \n> a\n\n##  Spaced\n> s\n", [("Alpha", "a"), ("Spaced", "s")]),
+        ("# T\n\n## Real\n> r\n```\n## not a section\n```\n~~~\n## fake\n~~~\n", [("Real", "r")]),
+    ],
+)
 def test_rows_and_summaries(tmp_path, doc, expected):
     p = build(tmp_path, doc)
     assert [(r[2], r[3]) for r in rows_of(text_of(p))] == expected
@@ -69,10 +74,13 @@ def test_section_before_existing_block_is_indexed(tmp_path):
 
 # --- replacing old blocks -----------------------------------------------------
 
+
 def test_old_russian_block_is_replaced_not_duplicated(tmp_path):
-    old = ("# Demo — мануал\n\n"
-           f"{START}\n## Индекс\n\n| Строки | Раздел | О чём |\n|---|---|---|\n| 1–5 | 1. Старый | устарело |\n"
-           f"{END}\n\n## Alpha\n> Alpha summary\n")
+    old = (
+        "# Demo — мануал\n\n"
+        f"{START}\n## Индекс\n\n| Строки | Раздел | О чём |\n|---|---|---|\n| 1–5 | 1. Старый | устарело |\n"
+        f"{END}\n\n## Alpha\n> Alpha summary\n"
+    )
     text = text_of(build(tmp_path, old))
     assert text.count(START) == 1 and text.count("## Index") == 1
     assert "устарело" not in text and [r[2] for r in rows_of(text)] == ["Alpha"]
@@ -94,30 +102,38 @@ def test_old_one_line_header_is_upgraded(tmp_path, newline):
     assert_ranges_point_at_headings(raw.replace("\r\n", "\n"))
 
 
-@pytest.mark.parametrize("name, shown", [
-    ("MANUAL.md", "MANUAL.md"),
-    ("my_doc-2.md", "my_doc-2.md"),
-    ("my doc.md", '"my doc.md"'),
-    ("a&b.md", '"a&b.md"'),
-    ("doc (v2).md", '"doc (v2).md"'),
-    ("a{b}c.md", '"a{b}c.md"'),
-    ("Мануал.md", '"Мануал.md"'),
-])
+@pytest.mark.parametrize(
+    "name, shown",
+    [
+        ("MANUAL.md", "MANUAL.md"),
+        ("my_doc-2.md", "my_doc-2.md"),
+        ("my doc.md", '"my doc.md"'),
+        ("a&b.md", '"a&b.md"'),
+        ("doc (v2).md", '"doc (v2).md"'),
+        ("a{b}c.md", '"a{b}c.md"'),
+        ("Мануал.md", '"Мануал.md"'),
+    ],
+)
 def test_rebuild_command_names_the_file_and_quotes_odd_names(tmp_path, name, shown):
     text = text_of(build(tmp_path, BASE_DOC, name=name))
-    assert 'Rebuild the index after edits: `python "<scripts>/update_manual_index.py" ' + shown + '`' in text.splitlines()
+    expected = 'Rebuild the index after edits: `python "<scripts>/update_manual_index.py" ' + shown + "`"
+    assert expected in text.splitlines()
     assert "{" not in text.split(START, 1)[1].split(END, 1)[0].replace("a{b}c", "")
 
 
 # --- markers ------------------------------------------------------------------
 
-@pytest.mark.parametrize("text", [
-    f"# T\n\n{START}\n## Index\n\n## Alpha\n",                       # START without END
-    f"# T\n{END}\n## Alpha\n{START}\n",                              # END before START
-    f"# T\n{START}\n{START}\n{END}\n## A\n",                         # two STARTs
-    f"# T\n{END}\n## A\n",                                           # END without START
-    f"# T\n{START}\n## A\n```\n{END}\n```\n",                        # END only inside a fence
-])
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        f"# T\n\n{START}\n## Index\n\n## Alpha\n",  # START without END
+        f"# T\n{END}\n## Alpha\n{START}\n",  # END before START
+        f"# T\n{START}\n{START}\n{END}\n## A\n",  # two STARTs
+        f"# T\n{END}\n## A\n",  # END without START
+        f"# T\n{START}\n## A\n```\n{END}\n```\n",  # END only inside a fence
+    ],
+)
 def test_broken_markers_raise_and_leave_file(tmp_path, text):
     p = write(tmp_path / "doc.md", text)
     with pytest.raises(ValueError):
@@ -136,8 +152,10 @@ def test_marker_with_trailing_text_is_not_a_marker(tmp_path):
 
 
 def test_index_example_inside_fence_is_not_ours(tmp_path):
-    text = (f"# T\n{START}\nSTALE_INDEX_LINE\n{END}\n\n## A\n> about a\n\n```markdown\n"
-            f"{START}\n## Example\n{END}\n```\n\n## B\n> about b\n")
+    text = (
+        f"# T\n{START}\nSTALE_INDEX_LINE\n{END}\n\n## A\n> about a\n\n```markdown\n"
+        f"{START}\n## Example\n{END}\n```\n\n## B\n> about b\n"
+    )
     out = text_of(build(tmp_path, text))
     assert "STALE_INDEX_LINE" not in out and "## Example" in out
     assert out.count("| A | about a |") == 1 and out.count("| B | about b |") == 1
@@ -156,6 +174,7 @@ def test_start_marker_inside_fence_does_not_hide_sections(tmp_path):
 
 
 # --- bytes on disk ------------------------------------------------------------
+
 
 @pytest.mark.parametrize("newline, bom", [("\n", False), ("\r\n", False), ("\n", True)])
 def test_endings_and_bom_kept_and_second_build_is_a_noop(tmp_path, newline, bom):
@@ -202,6 +221,7 @@ def test_unicode_line_separators_in_text_are_preserved(tmp_path, sep):
 
 
 # --- CLI ----------------------------------------------------------------------
+
 
 @pytest.mark.parametrize("arg", ["MANUAL.md", "docs/Notes.md", "Контекст проекта.md"])
 def test_cli_rebuilds_given_file(tmp_path, arg):

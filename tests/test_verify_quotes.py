@@ -1,4 +1,5 @@
 """Tests for scripts/verify_quotes.py: quote parsing, matching, path safety, hints and the CLI contract."""
+
 import json
 import os
 
@@ -12,8 +13,10 @@ from helpers import SCRIPTS, run, write
 def qrepo(tmp_path):
     """A small fake repo with one Python file, one nested file and a Cyrillic line."""
     root = tmp_path / "repo"
-    write(root / "src" / "a.py",
-          "def load(path):\n    return open(path)\nx = a | b\n    total = 1  \nприветствие = 'мир'\n")
+    write(
+        root / "src" / "a.py",
+        "def load(path):\n    return open(path)\nx = a | b\n    total = 1  \nприветствие = 'мир'\n",
+    )
     write(root / "sub" / "b.py", "y = 2\n")
     return root
 
@@ -63,13 +66,16 @@ def test_path_escaping_repo_is_rejected(tmp_path, qrepo, rel):
     assert res["failed"][0]["reason"] == "path outside the repo"
 
 
-@pytest.mark.parametrize("path, text", [
-    ("sub\\b.py", "y = 2"),                  # Windows separator
-    ("my dir/c.py", "v = 3"),                # space in the path
-    ("заметки.py", "итог = 1"),              # Cyrillic file name and text
-    ("src/a.py", "приветствие = 'мир'"),
-    ("src/a.py", "x = a | b"),               # only the first '|' separates the path
-])
+@pytest.mark.parametrize(
+    "path, text",
+    [
+        ("sub\\b.py", "y = 2"),  # Windows separator
+        ("my dir/c.py", "v = 3"),  # space in the path
+        ("заметки.py", "итог = 1"),  # Cyrillic file name and text
+        ("src/a.py", "приветствие = 'мир'"),
+        ("src/a.py", "x = a | b"),  # only the first '|' separates the path
+    ],
+)
 def test_unusual_paths_and_text_match(tmp_path, qrepo, path, text):
     write(qrepo / "my dir" / "c.py", "v = 3\n")
     write(qrepo / "заметки.py", "итог = 1\n")
@@ -88,8 +94,11 @@ def test_empty_quote_reported(tmp_path, qrepo):
 
 
 def test_finding_without_quote_is_unquoted(tmp_path, qrepo):
-    res = check(tmp_path, qrepo, "1. [critical] a\n   Quote: src/a.py | def load(path):\n"
-                                 "2. [major] b\n   no quote for this one\n")
+    res = check(
+        tmp_path,
+        qrepo,
+        "1. [critical] a\n   Quote: src/a.py | def load(path):\n2. [major] b\n   no quote for this one\n",
+    )
     assert res["ok"] is False
     assert res["unquoted"] == [2] and res["failed"] == []
     assert "expected" in res
@@ -134,10 +143,13 @@ def test_two_digit_finding_number(tmp_path, qrepo):
     assert res["unquoted"] == [11]
 
 
-@pytest.mark.parametrize("line, code, ok", [
-    ("Quote: sub/b.py | y = 2", 0, True),
-    ("Quote: sub/b.py | nope", 1, False),
-])
+@pytest.mark.parametrize(
+    "line, code, ok",
+    [
+        ("Quote: sub/b.py | y = 2", 0, True),
+        ("Quote: sub/b.py | nope", 1, False),
+    ],
+)
 def test_cli_exit_code_and_json(tmp_path, qrepo, line, code, ok):
     rev = write(tmp_path / "REVIEW.md", f"1. [minor] x\n   {line}\n")
     proc = run(SCRIPTS / "verify_quotes.py", [str(rev), "--root", str(qrepo)], cwd=tmp_path)
@@ -160,8 +172,12 @@ def test_cli_default_review_and_root_are_cwd(qrepo):
 
 def test_cli_json_is_utf8_under_legacy_console_codepage(tmp_path, qrepo):
     rev = write(tmp_path / "REVIEW.md", "1. [minor] x\n   Quote: src/a.py | приветствие = 'мирр'\n")
-    proc = run(SCRIPTS / "verify_quotes.py", [str(rev), "--root", str(qrepo)], cwd=tmp_path,
-               env={**os.environ, "PYTHONIOENCODING": "cp1252"})
+    proc = run(
+        SCRIPTS / "verify_quotes.py",
+        [str(rev), "--root", str(qrepo)],
+        cwd=tmp_path,
+        env={**os.environ, "PYTHONIOENCODING": "cp1252"},
+    )
     out = proc.stdout.decode("utf-8")
     assert proc.returncode == 1
     assert "closest line: приветствие = 'мир'" in out

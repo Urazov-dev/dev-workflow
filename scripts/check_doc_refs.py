@@ -5,29 +5,69 @@ tracked file of that name; a path with folders must equal a tracked path or its 
 `app/jobs/x.py`, `old/x.py` does not), so a moved file is reported. Files also pass when present on disk or named
 in the code (runtime files: a bare name by name, a path with folders written whole or built from quoted parts).
 `./x` and `../x` are resolved from the doc's folder and must name that exact file (outside the repo: skipped).
-The disk check matches letter case exactly, so a wrong-case reference fails on Windows as it does on Linux; identifiers by a whole-word search in tracked code files.
+The disk check matches letter case exactly, so a wrong-case reference fails on Windows as it does on Linux;
+identifiers by a whole-word search in tracked code files.
 Skipped: fenced code blocks, the generated <!-- INDEX:START --> ... <!-- INDEX:END --> block, absolute or external
 paths, text between <!-- docrefs:off --> and <!-- docrefs:on --> (e.g. history), names listed in .docrefs-ignore
 (one per line, # comments).
 Output is JSON ({ok, checked, missing}); exit code 1 if something is missing.
 Run: python check_doc_refs.py [doc.md ...] [--root <repo>]   (default: MANUAL.md README.md PROJECT_CONTEXT.md)
 """
+
 import argparse
 import json
 import os
 import posixpath
-import unicodedata
 import re
 import subprocess
 import sys
+import unicodedata
 from pathlib import Path
 
 DEFAULT_DOCS = ["MANUAL.md", "README.md", "PROJECT_CONTEXT.md"]  # missing defaults are skipped quietly
-CODE_EXT = {".py", ".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx", ".vue", ".svelte", ".html", ".css", ".scss",
-            ".go", ".rs", ".cs", ".java", ".kt", ".swift", ".rb", ".php", ".c", ".h", ".cpp", ".hpp", ".sql",
-            ".sh", ".ps1", ".bat", ".json", ".example", ".txt", ".toml", ".cfg", ".yml", ".yaml", ".xml", ".csproj"}
-FILE_EXT = (r"(?:py|mjs|cjs|js|tsx|ts|jsx|vue|svelte|html|scss|css|go|rs|cs|java|kt|swift|rb|php|cpp|hpp|c|h|sql|sh|"
-            r"ps1|bat|json|md|txt|toml|cfg|yml|yaml|xml|csproj|env|example)")
+CODE_EXT = {
+    ".py",
+    ".js",
+    ".mjs",
+    ".cjs",
+    ".ts",
+    ".tsx",
+    ".jsx",
+    ".vue",
+    ".svelte",
+    ".html",
+    ".css",
+    ".scss",
+    ".go",
+    ".rs",
+    ".cs",
+    ".java",
+    ".kt",
+    ".swift",
+    ".rb",
+    ".php",
+    ".c",
+    ".h",
+    ".cpp",
+    ".hpp",
+    ".sql",
+    ".sh",
+    ".ps1",
+    ".bat",
+    ".json",
+    ".example",
+    ".txt",
+    ".toml",
+    ".cfg",
+    ".yml",
+    ".yaml",
+    ".xml",
+    ".csproj",
+}
+FILE_EXT = (
+    r"(?:py|mjs|cjs|js|tsx|ts|jsx|vue|svelte|html|scss|css|go|rs|cs|java|kt|swift|rb|php|cpp|hpp|c|h|sql|sh|"
+    r"ps1|bat|json|md|txt|toml|cfg|yml|yaml|xml|csproj|env|example)"
+)
 FILE_RE = re.compile(rf"^[\w.\-/]+\.{FILE_EXT}$")
 IDENT_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 SPAN_RE = re.compile(r"`([^`\n]+)`")
@@ -36,8 +76,13 @@ SPAN_RE = re.compile(r"`([^`\n]+)`")
 def tracked(root):
     """Git-tracked files of the repo (falls back to all files when git is unavailable)."""
     try:
-        out = subprocess.run(["git", "-C", str(root), "-c", "core.quotepath=off", "ls-files", "-z"],
-                             capture_output=True, text=True, encoding="utf-8", check=True).stdout
+        out = subprocess.run(
+            ["git", "-C", str(root), "-c", "core.quotepath=off", "ls-files", "-z"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            check=True,
+        ).stdout
         return [l for l in out.split("\0") if l]  # -z: no quoting of non-ASCII names, no newline splitting
     except (OSError, subprocess.CalledProcessError):
         return [str(p.relative_to(root)).replace("\\", "/") for p in root.rglob("*") if p.is_file()]
@@ -83,8 +128,10 @@ def exists_exact(root, rel, listings=None):
 def named_in_code(name, code):
     """A runtime file the code creates: a bare name by name; a path with folders written whole, or built from
     parts (its file name appears and every folder appears as a quoted string, as in os.path.join('data', 'x.json'))."""
+
     def word(s):
         return re.search(rf"(?<![\w.-]){re.escape(s)}(?![\w-])", code) is not None
+
     if "/" not in name:
         return word(name)
     *folders, base = name.split("/")
@@ -98,7 +145,7 @@ def kind_of(span):
         s = s.replace("\\", "/")
     if s.endswith("()"):
         s = s[:-2]
-    if any(c in s for c in ' :\\<>*{}$"\'=,') or s.startswith(("~", "/", "-", ".")):
+    if any(c in s for c in " :\\<>*{}$\"'=,") or s.startswith(("~", "/", "-", ".")):
         return None, s
     if FILE_RE.match(s):
         return "file", s
@@ -141,8 +188,11 @@ def check(docs, root):
     root = Path(root).resolve()
     files = tracked(root)
     names = {Path(f).name for f in files} | set(files)
-    code = "\n".join((root / f).read_text(encoding="utf-8", errors="replace")
-                     for f in files if Path(f).suffix in CODE_EXT and (root / f).is_file())
+    code = "\n".join(
+        (root / f).read_text(encoding="utf-8", errors="replace")
+        for f in files
+        if Path(f).suffix in CODE_EXT and (root / f).is_file()
+    )
     ignore_file = root / ".docrefs-ignore"
     ignore = set()
     if ignore_file.is_file():
@@ -168,16 +218,29 @@ def check(docs, root):
                 if kind == "file" and exact:
                     seen[key] = name in files or exists_exact(root, name, listings)
                 elif kind == "file":  # tracked, present on disk (untracked) or named in code (runtime files)
-                    seen[key] = (path_known(name, files, names) or exists_exact(root, name, listings)
-                                 or named_in_code(name, code))
+                    seen[key] = (
+                        path_known(name, files, names)
+                        or exists_exact(root, name, listings)
+                        or named_in_code(name, code)
+                    )
                 else:
                     seen[key] = re.search(rf"(?<![\w]){re.escape(name)}(?![\w])", code) is not None
             if not seen[key]:
                 missing.append({"doc": doc, "line": n, "ref": span.strip() if exact else name, "kind": kind})
-    return {"ok": not missing and not absent, "checked": checked, "missing": missing,
-            **({"docs_not_found": absent} if absent else {}),
-            **({"hint": "fix or remove the reference; history: wrap in <!-- docrefs:off/on -->; "
-                        "external names: add to .docrefs-ignore"} if missing else {})}
+    return {
+        "ok": not missing and not absent,
+        "checked": checked,
+        "missing": missing,
+        **({"docs_not_found": absent} if absent else {}),
+        **(
+            {
+                "hint": "fix or remove the reference; history: wrap in <!-- docrefs:off/on -->; "
+                "external names: add to .docrefs-ignore"
+            }
+            if missing
+            else {}
+        ),
+    }
 
 
 def main(argv=None):

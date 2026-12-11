@@ -1,5 +1,6 @@
 """Tests for hooks/reindex_hook.py: rebuilds only Markdown files that already have an index, and never fails
 or blocks the tool call, whatever arrives on stdin or whatever state the file or the plugin is in."""
+
 import io
 import json
 import os
@@ -49,25 +50,43 @@ def test_relative_path_is_resolved_from_cwd(tmp_path, monkeypatch):
     assert "| C | about c |" in p.read_text(encoding="utf-8")
 
 
-@pytest.mark.parametrize("name, text", [
-    ("NOTES.md", DOC),                                       # no index markers
-    ("FENCE.md", DOC + f"```\n{START}\n{END}\n```\n"),       # markers only inside a fence
-    ("x.py", START + "\n"),                                  # not Markdown
-    ("E.md", ""),                                            # empty file
-    ("notes.txt", f"# T\n{START}\n{END}\n## A\n> a\n"),       # real index, but not a .md file
-])
+@pytest.mark.parametrize(
+    "name, text",
+    [
+        ("NOTES.md", DOC),  # no index markers
+        ("FENCE.md", DOC + f"```\n{START}\n{END}\n```\n"),  # markers only inside a fence
+        ("x.py", START + "\n"),  # not Markdown
+        ("E.md", ""),  # empty file
+        ("notes.txt", f"# T\n{START}\n{END}\n## A\n> a\n"),  # real index, but not a .md file
+    ],
+)
 def test_files_without_a_real_index_are_left_alone(tmp_path, name, text):
     p = write(tmp_path / name, text)
     assert run_hook({"tool_input": {"file_path": str(p)}}) == 0
     assert p.read_text(encoding="utf-8") == text
 
 
-@pytest.mark.parametrize("payload", [
-    "", "not json", {}, {"tool_input": None}, {"tool_input": {}}, {"tool_input": {"file_path": None}},
-    {"tool_input": {"file_path": ""}}, {"tool_input": {"file_path": 5}}, {"tool_input": {"file_path": ["M.md"]}},
-    {"tool_input": "M.md"}, [], "M.md", None, 42,
-    {"tool_input": {"file_path": "missing.md"}}, {"tool_input": {"file_path": "folder.md"}},
-])
+@pytest.mark.parametrize(
+    "payload",
+    [
+        "",
+        "not json",
+        {},
+        {"tool_input": None},
+        {"tool_input": {}},
+        {"tool_input": {"file_path": None}},
+        {"tool_input": {"file_path": ""}},
+        {"tool_input": {"file_path": 5}},
+        {"tool_input": {"file_path": ["M.md"]}},
+        {"tool_input": "M.md"},
+        [],
+        "M.md",
+        None,
+        42,
+        {"tool_input": {"file_path": "missing.md"}},
+        {"tool_input": {"file_path": "folder.md"}},
+    ],
+)
 def test_odd_payloads_exit_zero_and_change_nothing(tmp_path, monkeypatch, payload):
     p = indexed(tmp_path / "M.md")
     (tmp_path / "folder.md").mkdir()
@@ -77,11 +96,14 @@ def test_odd_payloads_exit_zero_and_change_nothing(tmp_path, monkeypatch, payloa
     assert p.read_bytes() == before
 
 
-@pytest.mark.parametrize("raw", [
-    f"# T\n{START}\n{START}\n{END}\n## A\n".encode(),                       # two STARTs
-    f"# T\n{START}\n## A\n```\n{END}\n```\n".encode(),                       # END only in a fence
-    b"# T\n\xff\xfe latin1 \xe9\n" + START.encode() + b"\n" + END.encode() + b"\n",  # not UTF-8
-])
+@pytest.mark.parametrize(
+    "raw",
+    [
+        f"# T\n{START}\n{START}\n{END}\n## A\n".encode(),  # two STARTs
+        f"# T\n{START}\n## A\n```\n{END}\n```\n".encode(),  # END only in a fence
+        b"# T\n\xff\xfe latin1 \xe9\n" + START.encode() + b"\n" + END.encode() + b"\n",  # not UTF-8
+    ],
+)
 def test_broken_file_is_reported_and_kept(tmp_path, capsys, raw):
     p = tmp_path / "BAD.md"
     p.write_bytes(raw)

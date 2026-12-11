@@ -1,5 +1,6 @@
 """Tests for the plugin's manifests and wiring: plugin.json / marketplace.json, hooks.json paths,
 frontmatter of agents and skills, and that the manifest version matches the newest README changelog entry."""
+
 import json
 import re
 

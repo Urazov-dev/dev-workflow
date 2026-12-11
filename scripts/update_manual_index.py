@@ -5,6 +5,7 @@ An existing index block (any language) between the INDEX markers is replaced. Li
 are kept; the file is not rewritten when the index is already up to date.
 Run: python update_manual_index.py [path_to_doc.md]   (default: MANUAL.md in the current folder)
 """
+
 import re
 import sys
 from pathlib import Path
@@ -20,12 +21,17 @@ HEADER = [
     "For AI agents and people: do not read the whole file. Find the section in the table and read only",
     "its lines (e.g. `Read {name} offset=<start> limit=<count>`",
     "or `Get-Content {name} | Select-Object -Skip <start-1> -First <count>`).",
-    "Rebuild the index after edits: `python \"<scripts>/update_manual_index.py\" {cmd_name}`",
+    'Rebuild the index after edits: `python "<scripts>/update_manual_index.py" {cmd_name}`',
     "(`<scripts>` is the scripts folder of the dev-workflow plugin, named at session start).",
     "",
     "| Lines | Section | About |",
     "|---|---|---|",
 ]
+
+
+def _cell(text):
+    """Escape '|' so it does not add a table column."""
+    return text.replace("|", "\\|")
 
 
 def sections(lines):
@@ -46,7 +52,7 @@ def sections(lines):
         if in_index or not line.startswith("## "):
             continue
         summary = ""
-        for nxt in lines[i + 1:i + 6]:
+        for nxt in lines[i + 1 : i + 6]:
             if nxt.startswith("> "):
                 summary = nxt[2:].strip()
                 break
@@ -75,13 +81,13 @@ def build(path):
     raw = Path(path).read_bytes().decode("utf-8")
     bom = BOM if raw.startswith(BOM) else ""
     newline = "\r\n" if "\r\n" in raw else "\n"
-    lines = split_lines(raw[len(bom):])
+    lines = split_lines(raw[len(bom) :])
     starts, ends = markers(lines, START), markers(lines, END)
     if starts or ends:
         if len(starts) != 1 or len(ends) != 1 or ends[0] < starts[0]:
             raise ValueError(f"{path}: expected one {START} followed by one {END}; file left unchanged")
         a, b = starts[0], ends[0]
-        lines = lines[:a] + lines[b + 1:]
+        lines = lines[:a] + lines[b + 1 :]
         insert_at = a
     else:
         if lines and lines[0].startswith("# "):  # after the "# ..." title
@@ -99,14 +105,13 @@ def build(path):
         s = start + (shift if start >= insert_at else 0) + 1  # 1-based; sections above the block do not move
         nxt = secs[n + 1][1] if n + 1 < len(secs) else None
         e = (nxt + (shift if nxt >= insert_at else 0)) if nxt is not None else total
-        cell = lambda t: t.replace("|", "\\|")  # a '|' would add a table column
-        rows.append(f"| {s}–{e} | {cell(title)} | {cell(summary)} |")
+        rows.append(f"| {s}–{e} | {_cell(title)} | {_cell(summary)} |")
     name = Path(path).name
     cmd_name = name if PLAIN_NAME.fullmatch(name) else f'"{name}"'  # spaces, &, ( ... stay one shell argument
     block = [h.format(name=name, cmd_name=cmd_name) for h in HEADER] + rows + [END]
     out = lines[:insert_at] + block + lines[insert_at:]
     # self-check before writing: the headings really are on the listed lines
-    for row, (title, _, _) in zip(rows, secs):
+    for row, (title, _, _) in zip(rows, secs, strict=True):
         start = int(row.split("|")[1].split("–")[0])
         line = out[start - 1]
         if not (line.startswith("## ") and line[3:].strip() == title):
