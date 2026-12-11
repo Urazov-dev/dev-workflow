@@ -5,6 +5,7 @@ that names the plugin's scripts folder, so agents and the main session can run t
 On SessionStart it also adds the service-agent model note (config read by agent_models.py; main session only).
 Run by hooks/hooks.json: python session_context.py <SessionStart|SubagentStart>. Prints hook JSON; never fails.
 """
+
 import json
 import sys
 from pathlib import Path
@@ -16,19 +17,24 @@ SCRIPTS = Path(__file__).resolve().parent.parent / "scripts"
 
 def note():
     s = SCRIPTS.as_posix()
-    return (f"dev-workflow plugin: scripts folder is {s}. "
-            f"Rebuild a doc index: python \"{s}/update_manual_index.py\" <file.md>. "
-            f"Stale doc references: python \"{s}/check_doc_refs.py\" [docs] --root <repo>. "
-            f"Review quotes: python \"{s}/verify_quotes.py\" REVIEW.md --root <repo>.")
+    return (
+        f"dev-workflow plugin: scripts folder is {s}. "
+        f'Rebuild a doc index: python "{s}/update_manual_index.py" <file.md>. '
+        f'Stale doc references: python "{s}/check_doc_refs.py" [docs] --root <repo>. '
+        f'Review quotes: python "{s}/verify_quotes.py" REVIEW.md --root <repo>.'
+    )
 
 
 def models_note(agents, error, path):
     """One context note telling the main session which model to pass to each service agent."""
     where = Path(path).as_posix()
     if agents is None and error is None:
-        return (f"dev-workflow models: no config at {where}. Before the first call of a dev-workflow service "
-                f"agent in this session, offer the user once per session (until setup has run) to run /dev-workflow:setup; if they decline or "
-                f"cannot answer, call the agents without a model (default {agent_models.DEFAULT}).")
+        return (
+            f"dev-workflow models: no config at {where}. Before the first call of a dev-workflow service "
+            f"agent in this session, offer the user once per session (until setup has run) to run "
+            f"/dev-workflow:setup; if they decline or "
+            f"cannot answer, call the agents without a model (default {agent_models.DEFAULT})."
+        )
     parts = [f"dev-workflow models (from {where}):"]
     if agents:
         parts.append(" ".join(f"pass model={m} when calling dev-workflow:{a};" for a, m in sorted(agents.items())))

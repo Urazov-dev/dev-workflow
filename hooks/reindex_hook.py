@@ -4,6 +4,7 @@ file that already has an <!-- INDEX:START --> block, rebuilds its line index wit
 Files without the markers are left alone, so the hook never adds an index nobody asked for.
 Reads the hook JSON from stdin (tool_input.file_path). Never blocks the tool call: errors go to stderr, exit 0.
 """
+
 import contextlib
 import io
 import json
@@ -18,6 +19,7 @@ def _load():
     global update_manual_index
     if update_manual_index is None:
         import update_manual_index as m
+
         update_manual_index = m
     return update_manual_index
 

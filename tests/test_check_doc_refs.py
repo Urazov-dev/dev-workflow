@@ -1,5 +1,6 @@
 """Tests for scripts/check_doc_refs.py: what counts as a reference, where it is looked up, what is skipped
 (fences, docrefs:off, .docrefs-ignore, the generated index block) and the CLI contract."""
+
 import json
 import os
 
@@ -42,12 +43,15 @@ def test_missing_file_reported_with_line(repo):
     assert "hint" in res
 
 
-@pytest.mark.parametrize("ref, ok", [
-    ("jobs/worker.py", True),          # tail of app/jobs/worker.py on a folder boundary
-    ("old/worker.py", False),          # wrong folder: a moved file must be reported
-    ("obs/worker.py", False),          # tail not on a folder boundary
-    ("x/app/jobs/worker.py", False),   # longer than the tracked path
-])
+@pytest.mark.parametrize(
+    "ref, ok",
+    [
+        ("jobs/worker.py", True),  # tail of app/jobs/worker.py on a folder boundary
+        ("old/worker.py", False),  # wrong folder: a moved file must be reported
+        ("obs/worker.py", False),  # tail not on a folder boundary
+        ("x/app/jobs/worker.py", False),  # longer than the tracked path
+    ],
+)
 def test_file_ref_must_match_tracked_path_or_folder_tail(repo, ref, ok):
     res = missing(repo, f"See `{ref}`.\n")
     assert refs(res) == ([] if ok else [ref])
@@ -65,12 +69,15 @@ def test_file_on_disk_but_not_tracked_passes(repo, rel):
     assert missing(repo, f"See `{rel}`.\n")["ok"] is True
 
 
-@pytest.mark.parametrize("code, ref, ok", [
-    ("STATE = 'jobs_state.json'\n", "jobs_state.json", True),            # bare runtime name
-    ("STATE = 'data/state.json'\n", "data/state.json", True),            # runtime path written whole
-    ("STATE = os.path.join('data', 'state.json')\n", "data/state.json", True),  # runtime path built from parts
-    ("CMD = 'python tools/worker.py'\n", "old/worker.py", False),        # bare name in code must not save a wrong folder
-])
+@pytest.mark.parametrize(
+    "code, ref, ok",
+    [
+        ("STATE = 'jobs_state.json'\n", "jobs_state.json", True),  # bare runtime name
+        ("STATE = 'data/state.json'\n", "data/state.json", True),  # runtime path written whole
+        ("STATE = os.path.join('data', 'state.json')\n", "data/state.json", True),  # runtime path built from parts
+        ("CMD = 'python tools/worker.py'\n", "old/worker.py", False),  # bare name in code must not save a wrong folder
+    ],
+)
 def test_runtime_file_named_in_code(tmp_path, code, ref, ok):
     root = git_repo(tmp_path / "repo", {"app/worker.py": "x = 1\n", "app/run.py": code})
     assert missing(root, f"See `{ref}`.\n")["ok"] is ok
@@ -82,14 +89,17 @@ def test_file_name_in_code_matches_whole_name_only(tmp_path):
     assert refs(check_doc_refs.check(["doc.md"], tmp_path)) == ["x.py"]
 
 
-@pytest.mark.parametrize("text, expected", [
-    ("Copy `app.env.example` to start.", [("app.env.example", "file")]),
-    ("Call `do_magic_thing` now.", [("do_magic_thing", "ident")]),
-    ("Class `TextLLM` and setting `MAX_TIMEOUT`.", [("TextLLM", "ident"), ("MAX_TIMEOUT", "ident")]),
-    ("Gone: `refresh_cache()`. Present: `run_job()`.", [("refresh_cache", "ident")]),
-    ("Entry `run_job`, limit `MAX_RETRY`, class `ModelManager`.", []),
-    ("Запуск: `run_job()` — файл `app/worker.py`.", []),
-])
+@pytest.mark.parametrize(
+    "text, expected",
+    [
+        ("Copy `app.env.example` to start.", [("app.env.example", "file")]),
+        ("Call `do_magic_thing` now.", [("do_magic_thing", "ident")]),
+        ("Class `TextLLM` and setting `MAX_TIMEOUT`.", [("TextLLM", "ident"), ("MAX_TIMEOUT", "ident")]),
+        ("Gone: `refresh_cache()`. Present: `run_job()`.", [("refresh_cache", "ident")]),
+        ("Entry `run_job`, limit `MAX_RETRY`, class `ModelManager`.", []),
+        ("Запуск: `run_job()` — файл `app/worker.py`.", []),
+    ],
+)
 def test_reference_kinds(repo, text, expected):
     res = missing(repo, text + "\n")
     assert [(m["ref"], m["kind"]) for m in res["missing"]] == expected
@@ -104,19 +114,38 @@ def test_identifier_must_match_whole_word(tmp_path):
     assert refs(missing(root, "Use `load_model`.\n")) == ["load_model"]
 
 
-@pytest.mark.parametrize("span", [
-    "json", "Foo", "a_b", "hello world", "C:\\Users\\x\\app.py", "C:/x/y.py", "https://example.com/a.py",
-    "/etc/hosts", "~/notes.txt", "../x.py", "--root", "-rf", "a b_c.py", "key=value_x", "$HOME/x_y.py",
-])
+@pytest.mark.parametrize(
+    "span",
+    [
+        "json",
+        "Foo",
+        "a_b",
+        "hello world",
+        "C:\\Users\\x\\app.py",
+        "C:/x/y.py",
+        "https://example.com/a.py",
+        "/etc/hosts",
+        "~/notes.txt",
+        "../x.py",
+        "--root",
+        "-rf",
+        "a b_c.py",
+        "key=value_x",
+        "$HOME/x_y.py",
+    ],
+)
 def test_plain_words_absolute_and_external_spans_are_skipped(repo, span):
     assert missing(repo, f"Ref: `{span}`\n") == {"ok": True, "checked": 0, "missing": []}
 
 
-@pytest.mark.parametrize("fenced", [
-    "```\n`ghost_in_fence`\n`ghost.py`\n```\n",
-    "- item\n  ```python\n  `ghost_in_fence`\n  ```\n",
-    "~~~\n`ghost_in_fence`\n~~~\n",
-])
+@pytest.mark.parametrize(
+    "fenced",
+    [
+        "```\n`ghost_in_fence`\n`ghost.py`\n```\n",
+        "- item\n  ```python\n  `ghost_in_fence`\n  ```\n",
+        "~~~\n`ghost_in_fence`\n~~~\n",
+    ],
+)
 def test_fenced_blocks_are_skipped(repo, fenced):
     assert refs(missing(repo, fenced + "after `ghost_after_fence`\n")) == ["ghost_after_fence"]
 
@@ -158,12 +187,16 @@ def test_non_utf8_doc_still_gives_result(tmp_path):
 
 # --- the generated index block is skipped -------------------------------------
 
-@pytest.mark.parametrize("block, newline", [
-    (f"{START}\nRebuild with `python update_manual_index.py X.md`.\n`ghost_in_index`\n{END}\n", "\n"),
-    (f"{START}\n`ghost_in_index`\n{END}\n", "\r\n"),
-    (f"  {START}  \n`ghost_in_index`\n  {END}\n", "\n"),
-    (f"{START}\n| 1–5 | Раздел | `ghost_кириллица` |\n{END}\n", "\n"),
-])
+
+@pytest.mark.parametrize(
+    "block, newline",
+    [
+        (f"{START}\nRebuild with `python update_manual_index.py X.md`.\n`ghost_in_index`\n{END}\n", "\n"),
+        (f"{START}\n`ghost_in_index`\n{END}\n", "\r\n"),
+        (f"  {START}  \n`ghost_in_index`\n  {END}\n", "\n"),
+        (f"{START}\n| 1–5 | Раздел | `ghost_кириллица` |\n{END}\n", "\n"),
+    ],
+)
 def test_generated_index_block_is_skipped_and_not_counted(repo, block, newline):
     res = missing(repo, "# T\n" + block + "## A\n`ghost_after_index`\n", newline=newline)
     assert refs(res) == ["ghost_after_index"] and res["checked"] == 1
@@ -183,6 +216,7 @@ def test_start_marker_inside_fence_does_not_open_block(repo):
 
 # --- CLI and the plugin's own docs --------------------------------------------
 
+
 def test_cli_exit_codes_and_json(repo, tmp_path):
     write(repo / "GOOD.md", "`app/worker.py`\n")
     write(repo / "BAD.md", "`ghost_thing_x`\n")
@@ -194,28 +228,36 @@ def test_cli_exit_codes_and_json(repo, tmp_path):
 
 
 def test_plugin_docs_have_no_stale_references():
-    docs = ["README.md", *(p.relative_to(ROOT).as_posix() for p in ROOT.glob("skills/*/SKILL.md")),
-            "agents/test-writer.md", "agents/code-reviewer.md"]
+    docs = [
+        "README.md",
+        *(p.relative_to(ROOT).as_posix() for p in ROOT.glob("skills/*/SKILL.md")),
+        "agents/test-writer.md",
+        "agents/code-reviewer.md",
+    ]
     proc = run(SCRIPTS / "check_doc_refs.py", [*docs, "--root", str(ROOT)], cwd=ROOT)
     assert proc.returncode == 0, proc.stdout.decode("utf-8")
 
 
 # --- ./x and ../x: resolved from the doc's folder, exact file only ------------
 
-@pytest.mark.parametrize("doc, span, expected", [
-    ("docs/DOC.md", "../app/worker.py", []),              # up one folder, then a tracked file
-    ("docs/DOC.md", "./guide.md", []),                    # same folder (docs/guide.md is tracked)
-    ("docs/DOC.md", "..\\app\\worker.py", []),            # Windows separators
-    ("docs/DOC.md", ".\\guide.md", []),
-    ("docs/DOC.md", "../app/jobs/../worker.py", []),      # normalized before the lookup
-    ("docs/DOC.md", "../app/gone.py", ["../app/gone.py"]),  # missing: reported with the original span
-    ("docs/DOC.md", "./worker.py", ["./worker.py"]),      # bare name from app/ must not match here (exact only)
-    ("docs/DOC.md", "../../x.py", []),                    # leaves the repo: skipped, not counted
-    ("DOC.md", ".\\app\\worker.py", []),                  # root doc, Windows separators
-    ("DOC.md", "./app/gone.py", ["./app/gone.py"]),
-    ("DOC.md", "./worker.py", ["./worker.py"]),           # worker.py only in app/
-    ("DOC.md", "../README.md", []),                       # root doc: ../ leaves the repo, skipped
-])
+
+@pytest.mark.parametrize(
+    "doc, span, expected",
+    [
+        ("docs/DOC.md", "../app/worker.py", []),  # up one folder, then a tracked file
+        ("docs/DOC.md", "./guide.md", []),  # same folder (docs/guide.md is tracked)
+        ("docs/DOC.md", "..\\app\\worker.py", []),  # Windows separators
+        ("docs/DOC.md", ".\\guide.md", []),
+        ("docs/DOC.md", "../app/jobs/../worker.py", []),  # normalized before the lookup
+        ("docs/DOC.md", "../app/gone.py", ["../app/gone.py"]),  # missing: reported with the original span
+        ("docs/DOC.md", "./worker.py", ["./worker.py"]),  # bare name from app/ must not match here (exact only)
+        ("docs/DOC.md", "../../x.py", []),  # leaves the repo: skipped, not counted
+        ("DOC.md", ".\\app\\worker.py", []),  # root doc, Windows separators
+        ("DOC.md", "./app/gone.py", ["./app/gone.py"]),
+        ("DOC.md", "./worker.py", ["./worker.py"]),  # worker.py only in app/
+        ("DOC.md", "../README.md", []),  # root doc: ../ leaves the repo, skipped
+    ],
+)
 def test_relative_ref_resolved_from_doc_folder(tmp_path, doc, span, expected):
     root = git_repo(tmp_path / "repo", {**BASE_FILES, "docs/guide.md": "# guide\n"})
     write(root / doc, f"Ref: `{span}`\n")
@@ -228,17 +270,21 @@ def test_relative_ref_resolved_from_doc_folder(tmp_path, doc, span, expected):
 
 # --- disk check matches letter case of every part ------------------------------
 
-@pytest.mark.parametrize("doc, span, ok", [
-    ("DOC.md", "notes/draft.md", True),                  # right case, untracked on disk
-    ("DOC.md", "Notes/Draft.md", False),                 # wrong case of an untracked file
-    ("DOC.md", "NOTES/draft.md", False),
-    ("DOC.md", "./notes/draft.md", True),
-    ("DOC.md", "./Notes/Draft.md", False),
-    ("docs/DOC.md", "../notes/draft.md", True),
-    ("docs/DOC.md", "../Notes/Draft.md", False),
-    ("docs/DOC.md", "./guide.md", True),                 # right case, tracked
-    ("docs/DOC.md", "./GUIDE.md", False),                # wrong case of a tracked file
-])
+
+@pytest.mark.parametrize(
+    "doc, span, ok",
+    [
+        ("DOC.md", "notes/draft.md", True),  # right case, untracked on disk
+        ("DOC.md", "Notes/Draft.md", False),  # wrong case of an untracked file
+        ("DOC.md", "NOTES/draft.md", False),
+        ("DOC.md", "./notes/draft.md", True),
+        ("DOC.md", "./Notes/Draft.md", False),
+        ("docs/DOC.md", "../notes/draft.md", True),
+        ("docs/DOC.md", "../Notes/Draft.md", False),
+        ("docs/DOC.md", "./guide.md", True),  # right case, tracked
+        ("docs/DOC.md", "./GUIDE.md", False),  # wrong case of a tracked file
+    ],
+)
 def test_disk_check_matches_letter_case(tmp_path, doc, span, ok):
     root = git_repo(tmp_path / "repo", {**BASE_FILES, "docs/guide.md": "# guide\n"})
     write(root / "notes" / "draft.md", "untracked draft\n")  # on disk only, never git-added
@@ -248,12 +294,15 @@ def test_disk_check_matches_letter_case(tmp_path, doc, span, ok):
     assert res["ok"] is ok
 
 
-@pytest.mark.parametrize("ref, ok", [
-    ("./my_data", True),            # existing folder with "_": a path, not an identifier
-    ("./my_data/", True),
-    ("./gone_data", False),
-    ("./ignored_gone.py", True),    # listed in .docrefs-ignore as written
-])
+@pytest.mark.parametrize(
+    "ref, ok",
+    [
+        ("./my_data", True),  # existing folder with "_": a path, not an identifier
+        ("./my_data/", True),
+        ("./gone_data", False),
+        ("./ignored_gone.py", True),  # listed in .docrefs-ignore as written
+    ],
+)
 def test_relative_folders_and_ignore(repo, ref, ok):
     (repo / "my_data").mkdir()
     write(repo / ".docrefs-ignore", "./ignored_gone.py\n")
@@ -262,6 +311,7 @@ def test_relative_folders_and_ignore(repo, ref, ok):
 
 def test_disk_names_compared_in_nfc(repo):
     import unicodedata
+
     nfd = unicodedata.normalize("NFD", "café.md")
     (repo / nfd).write_text("x\n", encoding="utf-8")  # macOS may store names decomposed
     assert missing(repo, f"See `{unicodedata.normalize('NFC', 'café.md')}`.\n")["ok"] is True
@@ -273,4 +323,3 @@ def test_broken_symlink_is_reported(repo):
     except (OSError, NotImplementedError):
         pytest.skip("symlinks need privileges on this system")
     assert refs(missing(repo, "See `./link.md`.\n")) == ["./link.md"]
-

@@ -1,4 +1,5 @@
 """Puts the plugin's scripts/ and hooks/ folders on sys.path so tests import them as modules."""
+
 import sys
 from pathlib import Path
 

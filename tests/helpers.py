@@ -1,5 +1,6 @@
 """Shared test helpers: write files with a chosen line ending, run a plugin script or hook as a subprocess,
 make a throwaway git repo, parse index rows. Test code only; imported by the test modules."""
+
 import re
 import subprocess
 import sys
@@ -21,8 +22,14 @@ def write(path, text, newline="\n", bom=False):
 
 def run(path, args=(), cwd=None, stdin=None, env=None):
     """Run a Python file as a subprocess; returns CompletedProcess with bytes stdout / stderr."""
-    return subprocess.run([sys.executable, str(path), *args], cwd=str(cwd) if cwd else None, input=stdin,
-                          capture_output=True, timeout=60, env=env)
+    return subprocess.run(
+        [sys.executable, str(path), *args],
+        cwd=str(cwd) if cwd else None,
+        input=stdin,
+        capture_output=True,
+        timeout=60,
+        env=env,
+    )
 
 
 def git_repo(root, files=None):

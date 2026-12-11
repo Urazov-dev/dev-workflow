@@ -12,7 +12,7 @@ description: Workflow rules for the user's projects. Use at the start of work in
 
 ## PROJECT_CONTEXT.md
 - Every project keeps its living context in `PROJECT_CONTEXT.md` at the repo root: summary, quick reference, decisions, history, code map, TODO, rules, and an "Agent notes" section.
-- "Agent notes" is how the shared agents learn a project; there are no per-project copies of them. It holds: stack and language, test framework and the exact test command, where tests live and their setup (env vars, fixtures), live services and ports never to touch, what to mock, review focus (shared state, injection points, private data, platform specifics), catch-all modules waiting to be split, a flat layout waiting to be moved into feature folders. Write it when the project starts; update it when any of these change. A project that really needs its own agent puts it in its `.claude/agents/`.
+- "Agent notes" is how the shared agents learn a project; there are no per-project copies of them. It holds: stack and language, test framework and the exact test command, the lint / format commands, where tests live and their setup (env vars, fixtures), live services and ports never to touch, what to mock, review focus (shared state, injection points, private data, platform specifics), catch-all modules waiting to be split, a flat layout waiting to be moved into feature folders. Write it when the project starts; update it when any of these change. A project that really needs its own agent puts it in its `.claude/agents/`.
 - The file is outside git (listed in `.gitignore`): it may hold private paths and plans.
 - It has a line index at the top between `<!-- INDEX:START -->` and `<!-- INDEX:END -->`. Read the index first, then only the line ranges you need. Never read the whole file.
 - Every `## ` section has a one-line `> ` summary right under the heading; the index is built from them.
@@ -70,9 +70,15 @@ Group modules into folders (packages, directories) by feature, not by layer, and
 2. Make the change; update README / MANUAL for user-visible changes.
 3. Agent `test-writer`: offline pytest tests for the edge cases; fix real bugs it finds.
 4. Agent `code-reviewer`: writes `REVIEW.md` with verified quotes; fix the findings or explain why not.
-5. Commit, push, open a PR with `REVIEW.md` as the body (`gh pr create --body-file REVIEW.md`), merge it into `main`.
+5. Commit, push, open a PR with `REVIEW.md` as the body (`gh pr create --body-file REVIEW.md`), wait for CI (`gh pr checks --watch`), and merge into `main` only when it is green; never bypass branch protection (`--admin`). A red check is fixed on the branch first.
 6. Restart the live service only if the project has one and nothing is running in it: check its job queue first; if work is queued or running, ask the user when to restart.
 7. Update `PROJECT_CONTEXT.md` and rebuild the index; run `check_doc_refs.py`.
+
+## CI, lint and releases
+- Every project on GitHub runs its tests and its linter / formatter in GitHub Actions on each PR and on `main`; `main` is protected so a PR merges only when the checks pass. If CI is missing, add it as its own change.
+- Linter and formatter are the stack's usual ones, recorded in "Agent notes": Python `ruff check` + `ruff format --check`; JS/TS `eslint` or `biome` + `prettier --check`; Go `golangci-lint run` + `gofmt -l`; Rust `cargo clippy -- -D warnings` + `cargo fmt --check`; .NET `dotnet format --verify-no-changes`. Use the project's existing tool if it has one; do not add a second.
+- A project whose code runs on several systems tests on each of them in CI (for example `ubuntu-latest` and `windows-latest`): paths, letter case, Unicode and line endings differ.
+- Releases: the version in the manifest is the source of truth; each new version on `main` gets a tag `v<version>` and a release whose notes are its changelog line.
 
 ## Service agents and models
 - Service agents: `test-writer`, `code-reviewer` and any later agent of this plugin. Their model is chosen once per machine with `/dev-workflow:setup` and saved in `~/.claude/dev-workflow.json`; it is not asked per project.

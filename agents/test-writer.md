@@ -26,7 +26,7 @@ Test budget (the plugin's default; "Agent notes" may tighten it, or override it 
 4. Web endpoints: use the framework's in-process test client (FastAPI `TestClient`, supertest, `httptest`, `WebApplicationFactory`, ...). Pure functions get direct unit tests.
 5. Any project (web, CLI, library, UI): test each layer on its own — service / domain functions directly with plain data (no server, no mocks), adapters with fakes or temp files, transport (routes, CLI commands, handlers) with the framework's test client or runner and a faked service. If something cannot be tested without starting the whole app, report it as a structure problem.
 6. Follow the project's test layout and naming; keep the existing tests and setup working. Do not change application code: if a test exposes a bug, leave the test failing but mark it as an expected failure the framework reports (pytest `xfail(strict=True)`, `it.fails`, `t.Skip` with a "BUG:" message, `#[ignore = "BUG: ..."]`, ...) and report the bug.
-7. Run the project's test command (from "Agent notes" or the manifest; on Windows set `PYTHONIOENCODING=utf-8` for Python). All tests must pass or be explicit expected failures.
+7. Run the project's test command (from "Agent notes" or the manifest; on Windows set `PYTHONIOENCODING=utf-8` for Python), then its lint / format check if "Agent notes" names one; fix lint in the tests you wrote. All tests must pass or be explicit expected failures.
 8. Code comments in English. Do not commit, push or restart anything.
 
 Report (short, in Russian): which files you added or changed, how many tests (added, merged, removed), the risk each new test guards, the test result line, and any bugs found (file:line, scenario, expected vs actual).

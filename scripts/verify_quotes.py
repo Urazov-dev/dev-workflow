@@ -6,6 +6,7 @@ Output is always JSON ({ok, checked, failed, unquoted}); on a miss it adds a hin
 so the reviewer can fix the quote or drop the finding. Exit code 1 if anything failed.
 Run: python verify_quotes.py [REVIEW.md] [--root <repo>]
 """
+
 import argparse
 import difflib
 import json
@@ -40,14 +41,18 @@ def check(review_path, root):
     failed = []
     for finding, line_no, rel, text in quotes:
         item = {"finding": finding, "review_line": line_no, "path": rel, "quote": text}
-        path = (root / rel).resolve()
+        path = (root / rel.replace("\\", "/")).resolve()  # a Windows-style quote path works on Linux too
         if root not in path.parents and path != root:
-            failed.append({**item, "reason": "path outside the repo",
-                           "hint": "use a path relative to the repo root"})
+            failed.append({**item, "reason": "path outside the repo", "hint": "use a path relative to the repo root"})
             continue
         if not path.is_file():
-            failed.append({**item, "reason": "file not found",
-                           "hint": "use a path relative to the repo root, e.g. app/jobs/worker.py"})
+            failed.append(
+                {
+                    **item,
+                    "reason": "file not found",
+                    "hint": "use a path relative to the repo root, e.g. app/jobs/worker.py",
+                }
+            )
             continue
         if not text:
             failed.append({**item, "reason": "empty quote", "hint": "copy one line of code verbatim after '|'"})
@@ -57,15 +62,24 @@ def check(review_path, root):
             continue
         lines = [l.strip() for l in content.splitlines() if l.strip()]
         close = difflib.get_close_matches(text, lines, n=1, cutoff=0.5)
-        failed.append({**item, "reason": "text not found in file",
-                       "hint": f"closest line: {close[0]}" if close
-                       else "no similar line: the finding may be wrong, re-read the code"})
+        failed.append(
+            {
+                **item,
+                "reason": "text not found in file",
+                "hint": f"closest line: {close[0]}"
+                if close
+                else "no similar line: the finding may be wrong, re-read the code",
+            }
+        )
     quoted = {q[0] for q in quotes}
     unquoted = [f for f in findings if f not in quoted]
-    return {"ok": not failed and not unquoted, "checked": len(quotes), "failed": failed,
-            "unquoted": unquoted,
-            **({"expected": "each finding: a line 'Quote: <path> | <one verbatim code line>'"}
-               if unquoted else {})}
+    return {
+        "ok": not failed and not unquoted,
+        "checked": len(quotes),
+        "failed": failed,
+        "unquoted": unquoted,
+        **({"expected": "each finding: a line 'Quote: <path> | <one verbatim code line>'"} if unquoted else {}),
+    }
 
 
 def main(argv=None):

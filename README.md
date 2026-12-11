@@ -22,6 +22,7 @@ from the "Agent notes" section of the project's `PROJECT_CONTEXT.md`.
 
 ## Changes
 
+- 0.5.0: CI and release rules: tests and the stack's linter / formatter run in GitHub Actions on each PR (on every system the code runs on), `main` merges only when they pass, each version gets a `v<version>` tag and release. Agents run the lint check named in "Agent notes". The plugin itself now has CI on Windows and Ubuntu, `ruff`, and automatic releases.
 - 0.4.3: `check_doc_refs.py` checks `./x` and `../x` references, resolved from the doc's folder (they must name that exact file; a path leaving the repo is skipped), and matches letter case exactly on disk, so a wrong-case reference fails on Windows as on Linux.
 - 0.4.2: `check_doc_refs.py` reports a file moved to another folder: a path with folders must equal a tracked path or its tail (`jobs/x.py` still matches `app/jobs/x.py`); before, any tracked file with the same name made it pass. Bare file names are matched by name as before. A runtime file named in the code with folders passes when the code writes the whole path or builds it from quoted parts (`os.path.join('data', 'state.json')`); a bare name in the code no longer saves a wrong folder. Non-ASCII tracked file names are read correctly (`git ls-files -z`, no octal quoting).
 - 0.4.1: one test file per module, named after it in the framework's usual form (`test_<module>.py`, `<module>.test.ts`, `<module>_test.go`, ...); the context's code map names each module's test file. The reviewer flags test files not named after their module.
@@ -60,10 +61,11 @@ python <plugin>/scripts/verify_quotes.py REVIEW.md --root .
 ## Development
 
 ```
-python -m pytest -q tests
+python -m pytest -q
+python -m ruff check . && python -m ruff format --check .
 ```
 
-Tests are offline and run on temporary folders.
+Tests are offline and run on temporary folders. CI runs both on Windows and Ubuntu; a release is tagged automatically when the version in `plugin.json` changes on `main`.
 
 ## License
 
