@@ -69,7 +69,7 @@ Group modules into folders (packages, directories) by feature, not by layer, and
 1. New branch from an up-to-date `main` (`git pull` first; never commit on `main`).
 2. Make the change; update README / MANUAL for user-visible changes.
 3. Agent `test-writer`: offline pytest tests for the edge cases; fix real bugs it finds.
-4. Agent `code-reviewer`: writes `REVIEW.md` with verified quotes; fix the findings or explain why not.
+4. Agent `code-reviewer`: writes `REVIEW.md` with verified quotes; fix the findings or explain why not. After fixing, run `code-reviewer` again in re-check mode: it confirms each finding against the current code, re-quotes it and checks the fixes for new bugs, so the PR body matches what is merged.
 5. Commit, push, open a PR with `REVIEW.md` as the body (`gh pr create --body-file REVIEW.md`), wait for CI (`gh pr checks --watch`), and merge into `main` only when it is green; never bypass branch protection (`--admin`). A red check is fixed on the branch first.
 6. Restart the live service only if the project has one and nothing is running in it: check its job queue first; if work is queued or running, ask the user when to restart.
 7. Update `PROJECT_CONTEXT.md` and rebuild the index; run `check_doc_refs.py`.
@@ -90,6 +90,7 @@ Group modules into folders (packages, directories) by feature, not by layer, and
 - The test budget is in the `test-writer` agent: every test guards a nameable risk, size follows the change, behaviour not prose, no new tests for docs-only changes, parametrize copies, one test file per module named after it (`test_<module>.py`, `<module>.test.ts`, `<module>_test.go`, ...), so a module's tests are found by name without searching.
 - "Agent notes" may tighten these rules, or override them with a stated reason; then they win.
 - Existing tests are tidied as files are touched; a whole-project cleanup is `/dev-workflow:prune-tests`, run only when the user asks.
+- Mutation testing shows which code the tests do not really check: the tool makes small changes to the code (`<` to `<=`, a condition removed, `True` to `False`) and runs the tests; a change the tests do not notice ("surviving mutant") is untested behaviour. It is slow, so it is not part of every change: run it in `prune-tests` and when the user asks, limited to the modules in question. Tools: Python `mutmut`, JS/TS and .NET Stryker, Rust `cargo-mutants`, Go `go-mutesting`; record the command in "Agent notes". A surviving mutant gets a test, or a one-line reason why it is harmless (equivalent code, logging).
 
 ## No Claude attribution
 - Never add `Co-Authored-By: Claude`, "Generated with Claude Code", session links or similar lines to commits, PRs, issues or comments.
