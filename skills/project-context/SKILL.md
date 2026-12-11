@@ -70,14 +70,17 @@ Group modules into folders (packages, directories) by feature, not by layer, and
 2. Make the change; update README / MANUAL for user-visible changes.
 3. Agent `test-writer`: offline pytest tests for the edge cases; fix real bugs it finds.
 4. Agent `code-reviewer`: writes `REVIEW.md` with verified quotes; fix the findings or explain why not. After fixing, run `code-reviewer` again in re-check mode: it confirms each finding against the current code, re-quotes it and checks the fixes for new bugs, so the PR body matches what is merged.
-5. Commit, push, open a PR with `REVIEW.md` as the body (`gh pr create --body-file REVIEW.md`), wait for CI (`gh pr checks --watch`), and merge into `main` only when it is green; never bypass branch protection (`--admin`). A red check is fixed on the branch first.
+5. Commit, push, open a PR with `REVIEW.md` as the body (`gh pr create --body-file REVIEW.md`), then merge into `main`:
+   - repo with CI: wait for it (`gh pr checks --watch`) and merge only when it is green; never bypass branch protection (`--admin`); a red check is fixed on the branch first;
+   - private repo without CI: merge once the tests and the lint check pass locally on the final commit (run them again after the last fix).
 6. Restart the live service only if the project has one and nothing is running in it: check its job queue first; if work is queued or running, ask the user when to restart.
 7. Update `PROJECT_CONTEXT.md` and rebuild the index; run `check_doc_refs.py`; back it up: `python "<scripts>/backup_context.py" --project <repo>` (copies it into the private contexts repo chosen in `/dev-workflow:setup`, commits and pushes; if it reports no backup folder, mention it once).
 
 ## CI, lint and releases
-- Every project on GitHub runs its tests and its linter / formatter in GitHub Actions on each PR and on `main`; `main` is protected so a PR merges only when the checks pass. If CI is missing, add it as its own change.
+- A public project on GitHub runs its tests and its linter / formatter in GitHub Actions on each PR and on `main` (hosted runners are free for public repos); `main` is protected so a PR merges only when the checks pass. If CI is missing, add it as its own change.
+- A private project gets no GitHub Actions CI: hosted-runner minutes for private repos are limited and paid. Its tests and lint check run locally before every merge (git-flow steps 3–5). Check the visibility with `gh repo view --json visibility`. Record it in "Agent notes": "Private repo: no CI (GitHub Actions minutes); tests and lint run locally before merge. Add CI as its own change if the repo becomes public or the user asks." Do not add CI to a private repo unless the user asks; when it becomes public, offer to add it.
 - Linter and formatter are the stack's usual ones, recorded in "Agent notes": Python `ruff check` + `ruff format --check`; JS/TS `eslint` or `biome` + `prettier --check`; Go `golangci-lint run` + `gofmt -l`; Rust `cargo clippy -- -D warnings` + `cargo fmt --check`; .NET `dotnet format --verify-no-changes`. Use the project's existing tool if it has one; do not add a second.
-- A project whose code runs on several systems tests on each of them in CI (for example `ubuntu-latest` and `windows-latest`): paths, letter case, Unicode and line endings differ.
+- A project with CI whose code runs on several systems tests on each of them (for example `ubuntu-latest` and `windows-latest`): paths, letter case, Unicode and line endings differ.
 - Releases: the version in the manifest is the source of truth; each new version on `main` gets a tag `v<version>` and a release whose notes are its changelog line.
 
 ## Service agents and models

@@ -23,6 +23,7 @@ from the "Agent notes" section of the project's `PROJECT_CONTEXT.md`.
 
 ## Changes
 
+- 0.9.0: CI only for public repos (free hosted runners); a private repo gets no GitHub Actions CI, runs tests and lint locally before merge, and notes this in its context "Agent notes".
 - 0.8.0: `PROJECT_CONTEXT.md` backup: `scripts/backup_context.py` copies it into a private contexts repo (one folder per project), commits and pushes; `--restore` brings it back into a project that lost it. `/dev-workflow:setup` asks for the repo (and can create it as private); git-flow step 7 runs the backup.
 - 0.7.0: before Claude runs `git commit`, a hook checks the changed Markdown files (staged, unstaged or new) with `check_doc_refs.py` and blocks the commit with the list of stale references. Works in every project without installing git hooks; the hook's own errors never block.
 - 0.6.0: the reviewer has a re-check mode run after the findings are fixed: it confirms each finding against the current code, re-quotes it, checks the fixes for new bugs and updates the verdict, so the PR body matches what is merged. Mutation testing rule (which code the tests do not really check), run in `prune-tests` and on request, not on every change.
