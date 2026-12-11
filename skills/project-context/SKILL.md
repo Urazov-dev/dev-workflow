@@ -13,7 +13,7 @@ description: Workflow rules for the user's projects. Use at the start of work in
 ## PROJECT_CONTEXT.md
 - Every project keeps its living context in `PROJECT_CONTEXT.md` at the repo root: summary, quick reference, decisions, history, code map, TODO, rules, and an "Agent notes" section.
 - "Agent notes" is how the shared agents learn a project; there are no per-project copies of them. It holds: stack and language, test framework and the exact test command, the lint / format commands, where tests live and their setup (env vars, fixtures), live services and ports never to touch, what to mock, review focus (shared state, injection points, private data, platform specifics), catch-all modules waiting to be split, a flat layout waiting to be moved into feature folders. Write it when the project starts; update it when any of these change. A project that really needs its own agent puts it in its `.claude/agents/`.
-- The file is outside git (listed in `.gitignore`): it may hold private paths and plans.
+- The file is outside git (listed in `.gitignore`): it may hold private paths and plans. Its backup lives in a private contexts repo (one folder per project; see git-flow step 7). A project without the file restores it with `python "<scripts>/backup_context.py" --project <repo> --restore`; never overwrite an existing file without the user's say.
 - It has a line index at the top between `<!-- INDEX:START -->` and `<!-- INDEX:END -->`. Read the index first, then only the line ranges you need. Never read the whole file.
 - Every `## ` section has a one-line `> ` summary right under the heading; the index is built from them.
 - "контекст" from the user means: read the index, then the summary and the sections the task needs. "§N.M" means that section of the context.
@@ -72,7 +72,7 @@ Group modules into folders (packages, directories) by feature, not by layer, and
 4. Agent `code-reviewer`: writes `REVIEW.md` with verified quotes; fix the findings or explain why not. After fixing, run `code-reviewer` again in re-check mode: it confirms each finding against the current code, re-quotes it and checks the fixes for new bugs, so the PR body matches what is merged.
 5. Commit, push, open a PR with `REVIEW.md` as the body (`gh pr create --body-file REVIEW.md`), wait for CI (`gh pr checks --watch`), and merge into `main` only when it is green; never bypass branch protection (`--admin`). A red check is fixed on the branch first.
 6. Restart the live service only if the project has one and nothing is running in it: check its job queue first; if work is queued or running, ask the user when to restart.
-7. Update `PROJECT_CONTEXT.md` and rebuild the index; run `check_doc_refs.py`.
+7. Update `PROJECT_CONTEXT.md` and rebuild the index; run `check_doc_refs.py`; back it up: `python "<scripts>/backup_context.py" --project <repo>` (copies it into the private contexts repo chosen in `/dev-workflow:setup`, commits and pushes; if it reports no backup folder, mention it once).
 
 ## CI, lint and releases
 - Every project on GitHub runs its tests and its linter / formatter in GitHub Actions on each PR and on `main`; `main` is protected so a PR merges only when the checks pass. If CI is missing, add it as its own change.
