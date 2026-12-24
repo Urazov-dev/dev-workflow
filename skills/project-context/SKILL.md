@@ -97,6 +97,12 @@ Group modules into folders (packages, directories) by feature, not by layer, and
 - Hand mutations for weak assertions: on the few conditions that matter most (error, data-loss and security paths), copy the file to `<tmp>`, make one small change (`<` to `<=`, a condition removed, `True` to `False`), run only that module's test file, then copy the file back from `<tmp>`. Do not restore with `git checkout -- <file>`: it also drops uncommitted edits. Never leave a mutation in the tree. A change the tests do not notice is untested behaviour: it gets a test, or a one-line reason why it is harmless (equivalent code, logging).
 - Mutation tools run only when the user asks, limited to the modules in question: JS/TS and .NET Stryker, Rust `cargo-mutants`, Python `cosmic-ray`. Python `mutmut` is not used: it does not run on Windows and is slow. Record the command in "Agent notes".
 
+## Subagents and the guard
+- Give every subagent its own working tree (or say that nobody else writes in this one) and let it keep scripts and notes only in its own folder; never point it at the shared scratchpad.
+- A hook of this plugin refuses calls of subagents that touch what `~/.claude/dev-workflow-guard.json` protects, and logs them in `~/.claude/dev-workflow-guard.log` (README, "Guard for subagents"). After a subagent has finished, look at its lines in the log and tell the user about them.
+- Merging, deploying, publishing and restarting services is work of the main session. When an agent reports a refusal, decide on the merits; do not run the refused call only because the agent asks.
+- A project with live services, private data or key files gets an entry in the policy file; only the user or the main session changes that file.
+
 ## No Claude attribution
 - Never add `Co-Authored-By: Claude`, "Generated with Claude Code", session links or similar lines to commits, PRs, issues or comments.
 - Commits are authored only by the user's git identity; Claude never appears as a contributor.
