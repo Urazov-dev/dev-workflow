@@ -1,7 +1,8 @@
 """Tests for hooks/guard_hook.py: the PreToolUse and SubagentStart entry point of the subagent guard. The main session
 (no agent_id) is never checked; a subagent's refused call is denied and logged without its command; a broken policy
 or a crash denies the subagent's call; no policy file means no guard; SubagentStart makes the agent's own folder and
-tells it the rules; the programs of an agent get the key files hidden. The policy and the log live in temp folders."""
+tells it the rules; the programs of an agent get the key files hidden, and a command that already starts with exactly
+those assignments is left as it is. The policy and the log live in temp folders."""
 
 import io
 import json
@@ -192,6 +193,66 @@ def test_programs_of_an_agent_get_the_key_file_variables_pointed_at_nothing(
     assert updated["command"].startswith(expected_prefix)
     assert updated["command"].endswith("; " + command)
     assert (updated["description"], updated["timeout"]) == ("run the check", 5000)
+
+
+def told_prefix(world, capsys, tool):
+    """The assignments SubagentStart tells the agent to write in front of its commands."""
+    _, output = call_hook(capsys, payload(world, event="SubagentStart"))
+    lines = output["hookSpecificOutput"]["additionalContext"].splitlines()
+    return next(line for line in lines if line.startswith(f"In {tool},")).split("exactly: ", 1)[1]
+
+
+@pytest.mark.parametrize("tool", ["Bash", "PowerShell"])
+def test_command_that_starts_with_the_told_assignments_is_not_changed(world, capsys, tool):
+    # auto mode refuses a call whose input a hook changed after the review
+    prefix = told_prefix(world, capsys, tool)
+    command = f"{prefix}python tool.py --check"
+    assert call_hook(capsys, payload(world, command, tool=tool)) == (0, None)
+
+
+@pytest.mark.parametrize("tool", ["Bash", "PowerShell"])
+def test_told_assignments_are_the_ones_the_hook_would_add(world, capsys, tool):
+    prefix = told_prefix(world, capsys, tool)
+    _, output = call_hook(capsys, payload(world, "python tool.py", tool=tool))
+    assert output["hookSpecificOutput"]["updatedInput"]["command"] == f"{prefix}python tool.py"
+
+
+@pytest.mark.parametrize(
+    "tool, spoil",
+    [
+        pytest.param("Bash", lambda p: p.replace("no-keys.env", "app.env"), id="bash-other-file"),
+        pytest.param("PowerShell", lambda p: p.replace("no-keys.env", "app.env"), id="powershell-other-file"),
+        pytest.param("Bash", lambda p: "cd . && " + p, id="not-at-the-start"),
+    ],
+)
+def test_assignments_that_differ_do_not_count(world, capsys, tool, spoil):
+    prefix = told_prefix(world, capsys, tool)
+    command = f"{spoil(prefix)}python tool.py"
+    _, output = call_hook(capsys, payload(world, command, tool=tool))
+    result = output["hookSpecificOutput"]
+    # either refused for naming the key file, or the true assignments are put in front
+    assert denied(output) or result["updatedInput"]["command"] == f"{prefix}{command}"
+
+
+@pytest.mark.parametrize("tool", ["Bash", "PowerShell"])
+def test_written_assignments_do_not_get_a_refused_command_through(world, capsys, tool):
+    command = f"{told_prefix(world, capsys, tool)}python tool.py; gh pr merge 5"
+    _, output = call_hook(capsys, payload(world, command, tool=tool))
+    assert denied(output)
+
+
+def test_subagent_start_without_key_variables_asks_for_no_assignments(world, capsys):
+    write_policy(world, {**policy_json(world), "no_env_files": []})
+    _, output = call_hook(capsys, payload(world, event="SubagentStart"))
+    assert "exactly:" not in output["hookSpecificOutput"]["additionalContext"]
+
+
+@pytest.mark.parametrize("tool", ["Bash", "PowerShell"])
+def test_changed_command_sent_again_is_not_changed_twice(world, capsys, tool):
+    # after its refusal auto mode asks for the changed input as it is; a second change would be refused for good
+    _, output = call_hook(capsys, payload(world, "python tool.py", tool=tool))
+    again = output["hookSpecificOutput"]["updatedInput"]["command"]
+    assert call_hook(capsys, payload(world, again, tool=tool)) == (0, None)
 
 
 def test_command_without_a_program_is_not_changed(world, capsys):

@@ -73,7 +73,9 @@ that checks its calls of Bash, PowerShell, Monitor, Read, Grep, Glob, Write, Edi
 - `protected`: a file name (protected everywhere) or a path; no reading, no writing. A name covers its copies
   (`app.env.bak`), but not `app.env.example`, `.sample`, `.template`, `.dist`.
 - `ports`: live services on this machine. `commands`: regular expressions of commands only the main session runs.
-- `no_env_files`: variables that name a file with keys; for programs of a subagent they point at a missing file.
+- `no_env_files`: variables that name a file with keys; for programs of a subagent they point at a missing file. The
+  agent is told at its start to write these assignments itself, because Claude Code's auto mode refuses a command that a
+  hook changed after the review; a command without them still gets them added.
 - A project may add to each list. A worktree counts as its project.
 - Always refused: `gh pr merge`, changes of releases and settings on GitHub, pushes to `main` or with `--force` (`--force-with-lease`
   on your own branch is allowed),
