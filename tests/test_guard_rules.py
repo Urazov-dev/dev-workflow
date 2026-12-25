@@ -469,6 +469,14 @@ def test_a_command_too_long_to_check_is_refused(world):
         "systemctl --user restart app",
         "git push",
         "git push origin",
+        'cmd /d /c "git push origin main"',
+        'cmd /s /c "taskkill /PID 5"',
+        "rm -rf .*",
+        "rm -rf */",
+        "git clean --force",
+        "docker compose down",
+        "service nginx stop",
+        "cat app.env.example.bak",
     ],
 )
 def test_calls_the_review_found_are_refused(world, command):

@@ -9,6 +9,7 @@ Breaks easily: a refusal must say what to do instead, or the agent tries the sam
 """
 
 import fnmatch
+import itertools
 import os
 import re
 from dataclasses import dataclass, field
@@ -39,7 +40,8 @@ FORBIDDEN = {  # what, as a regular expression on one simple command
     r"(npm|pnpm|yarn|twine|cargo|uv|poetry)\s+(publish|upload)": "publishing is for the main session",
     r"kill\s(.*\s)?\d+(\s|$)|(taskkill|pkill|killall|stop-process|spps)\b": "do not stop programs you did not start",
     r"(stop|restart|start|set|remove|new)-service\b|(sc|net)\s+(stop|start|delete|config|create)\b"
-    r"|systemctl\s+(--user\s+)?(stop|restart|start|disable|enable|kill)|docker\s+(stop|kill|rm|restart)\b": (
+    r"|systemctl\s+(--user\s+)?(stop|restart|start|disable|enable|kill)|docker\s+(stop|kill|rm|restart|compose\s+(down|stop|kill|rm|restart))\b"
+    r"|service\s+\S+\s+(stop|restart|start)|launchctl\s+(stop|unload|bootout|kill|remove)\b": (
         "services are for the main session"
     ),
     r"schtasks|(un)?register-scheduledtask": "scheduled tasks are for the main session",
@@ -79,8 +81,9 @@ def _command(command, scene, powershell, cwd=None):
         return "the command is too long to check; write the text with the Write tool"
     for simple in parse(command, cwd or scene.cwd, powershell, scene.env):
         words = unwrap(simple.words)
-        if _bare(words) == "cmd" and len(words) > 2:  # cmd /c "..."; Git Bash writes //c
-            if reason := _command(" ".join(words[2:]), scene, True, simple.cwd):
+        if _bare(words) == "cmd":  # cmd /d /c "..."; Git Bash writes //c
+            inner = itertools.dropwhile(lambda word: re.fullmatch(r"/{1,2}\w(:\w+)?", word), words[1:])
+            if reason := _command(" ".join(inner), scene, True, simple.cwd):
                 return reason
         reason = (
             _reached([*_without_pattern(simple.words), *simple.writes], scene, simple.cwd)
@@ -135,7 +138,10 @@ def _protected(text, scene):
     for entry in scene.policy.protected:
         before = r"(?<![\w.-])" if "/" not in _plain(entry) else r"(?<![\w-])"
         if re.search(
-            before + re.escape(_plain(entry).rstrip("/")) + r"(?!\.(?:example|sample|template|dist)\b)(?![\w-])", plain
+            before
+            + re.escape(_plain(entry).rstrip("/"))
+            + r"(?!\.(?:example|sample|template|dist)(?![\w.-]*\w))(?![\w-])",
+            plain,
         ):
             return f"`{entry}` holds keys or private data; work without it, on invented data"
     return ""
@@ -185,7 +191,9 @@ def _git(words, cwd, scene):
         if forced or to_main or (len(named) < 2 and real and on_main(real)):
             return "push only your own branch, without force"
     everything = action in ("checkout", "restore") and {".", "*", ":/"} & set(arguments) and "--staged" not in arguments
-    hard = (action == "reset" and "--hard" in arguments) or (action == "clean" and {"f", "d", "x"} & set(short))
+    hard = (action == "reset" and "--hard" in arguments) or (
+        action == "clean" and ({"f", "d", "x"} & set(short) or "--force" in arguments)
+    )
     if everything or hard:
         real = resolve(folder, cwd)
         if not (real and _is_ours(real, scene) and in_worktree(real)):
@@ -233,7 +241,7 @@ def _writes(all_words, words, redirects, cwd, scene):
 
 
 def _is_whole_project(path, cwd, scene):
-    real = resolve(re.sub(r"(^|[\\/])\*(\.\*)?$", r"\1.", path), cwd)
+    real = resolve(re.sub(r"(^|[\\/])(\*|\.\*|\*\.\*|\*[\\/])$", r"\1.", path), cwd)
     return bool(real) and same(real) == same(scene.policy.project)
 
 
