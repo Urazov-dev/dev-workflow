@@ -25,7 +25,7 @@ from the "Agent notes" section of the project's `PROJECT_CONTEXT.md`.
 
 ## Changes
 
-- 0.12.0: skill `design-system`: a neutral, dense style for services, tables and calendars in the open DESIGN.md format, with the values and components as plain CSS, light and dark themes, right-to-left layout and an example page. New projects copy it; a project with a `DESIGN.md` of its own keeps it.
+- 0.12.0: skill `design-system`: a neutral, dense style for services, tables and calendars in the open DESIGN.md format, with the values and components as plain CSS, light and dark themes, right-to-left layout, a month view and an example page. New projects copy it; a project with a `DESIGN.md` of its own keeps it.
 - 0.11.2: the guard refuses a plain assignment of a key file (not only `export`) and taking away the variables that hide the key files; `python3` gets them hidden as `python` does.
 - 0.11.1: the guard tells a subagent the assignments that hide key files, so that auto mode does not refuse a command because a hook changed it. A command without them still gets them added.
 - 0.11.0: a guard for subagents (`~/.claude/dev-workflow-guard.json`): protected files and ports, no merge / deploy / publish / force-push / stopping of programs, writing only in the project and in a folder of the agent's own, scripts run only from there, key files hidden from programs, a log of refusals. The main session is never checked.

@@ -246,7 +246,7 @@ Three languages:
 ## Elevation & Depth
 
 Three levels: the page, a surface with a line around it, and an overlay (menu, dialog, message) with
-`--shadow-overlay`. Cards have no shadow and are never put inside cards.
+`--shadow-overlay`; behind a dialog the page is darkened with `--color-scrim`. Cards have no shadow and are never put inside cards.
 
 ## Shapes
 

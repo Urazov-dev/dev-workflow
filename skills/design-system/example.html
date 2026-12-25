@@ -235,7 +235,7 @@
         const heads = days.map((day) => make("div", "month-head", weekday.format(day)));
         const cells = days.map((day) => {
           const number = make("time", "num", String(day.getDate()));
-          number.dateTime = `2027-01-${day.getDate()}`;
+          number.dateTime = `2027-01-${String(day.getDate()).padStart(2, "0")}`;
           const cell = make("div", day.getDate() < 13 ? "month-day past" : "month-day", number);
           if (day.getDate() === 13) cell.setAttribute("aria-current", "date");
           classes.forEach((item, index) => {
