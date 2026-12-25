@@ -1,0 +1,405 @@
+/*
+  Components of the neutral style as plain CSS classes, for any framework or none. Layer: components.
+  Main classes: btn, input, field, segmented, badge, card, stats, table, alert, dialog, empty, skeleton, app, topbar.
+  Depends on: tokens.css, loaded first. Breaks easily: only logical properties (inline-start, not left), or the
+  right-to-left layout breaks; no colour literals here, only tokens.
+*/
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  font: 400 15px/1.5 var(--font-sans);
+  color: var(--color-text);
+  background: var(--color-surface);
+}
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+h1 {
+  font-size: 26px;
+  line-height: 1.25;
+  font-weight: 600;
+}
+h2 {
+  font-size: 20px;
+  line-height: 1.3;
+  font-weight: 600;
+}
+h3 {
+  font-size: 17px;
+  line-height: 1.35;
+  font-weight: 600;
+}
+a {
+  color: var(--color-accent);
+  text-underline-offset: 3px;
+}
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+.muted {
+  color: var(--color-text-muted);
+}
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Buttons: one primary in the head of a page, in a form or in a dialog. */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--control-height);
+  padding: 0 var(--space-4);
+  border: 1px solid var(--color-line-control);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: 500 15px/1 var(--font-sans);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--motion-fast);
+}
+.btn:hover {
+  background: var(--color-surface-muted);
+}
+.btn-primary {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+.btn-primary:hover {
+  border-color: var(--color-primary-hover);
+  background: var(--color-primary-hover);
+}
+.btn-danger {
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+}
+.btn-danger:hover {
+  background: var(--color-danger-soft);
+}
+.btn-text {
+  border-color: transparent;
+  background: transparent;
+  color: var(--color-accent);
+}
+.btn-sm {
+  min-height: var(--control-height-sm);
+  padding: 0 var(--space-3);
+  font-size: 14px;
+}
+.btn:disabled {
+  border-color: var(--color-line);
+  background: var(--color-surface-muted);
+  color: var(--color-text-muted);
+  cursor: not-allowed;
+}
+
+/* Fields: the label is always visible, the error stands under the field. */
+.field {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+}
+.field > label {
+  font-size: 14px;
+  font-weight: 500;
+}
+.field > .hint {
+  font-size: 14px;
+  color: var(--color-text-muted);
+}
+.field > .error {
+  font-size: 14px;
+  color: var(--color-danger);
+}
+.input {
+  width: 100%;
+  min-height: var(--control-height);
+  padding: 6px var(--space-3);
+  border: 1px solid var(--color-line-control);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: inherit;
+  font: inherit;
+}
+.input::placeholder {
+  color: var(--color-text-muted);
+  opacity: 1;
+}
+.input:focus-visible {
+  border-color: var(--color-accent);
+  outline-offset: 0;
+}
+.input[aria-invalid="true"] {
+  border-color: var(--color-danger);
+}
+@media (pointer: coarse) {
+  .input {
+    font-size: 16px; /* iOS zooms into smaller fields */
+  }
+}
+
+/* A choice between two to four views. */
+.segmented {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-muted);
+}
+.segmented > button {
+  min-height: calc(var(--control-height) - 6px);
+  padding: 0 var(--space-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  font: 500 14px/1 var(--font-sans);
+  cursor: pointer;
+}
+.segmented > button[aria-pressed="true"] {
+  border-color: var(--color-line-control);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.badge {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-muted);
+  color: var(--color-text-muted);
+  font-size: 14px;
+  white-space: nowrap;
+}
+.badge-info {
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+.badge-success {
+  background: var(--color-success-soft);
+  color: var(--color-success);
+}
+.badge-warning {
+  background: var(--color-warning-soft);
+  color: var(--color-warning);
+}
+.badge-danger {
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+
+.card {
+  padding: var(--space-4);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-raised);
+}
+
+/* A row of figures in one frame, not a row of cards. */
+.stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1px;
+  overflow: hidden;
+  margin: 0;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: var(--color-line);
+}
+.stats > div {
+  flex: 1 1 150px;
+  padding: var(--space-4);
+  background: var(--color-surface);
+}
+.stats dt {
+  font-size: 14px;
+  color: var(--color-text-muted);
+}
+.stats dd {
+  margin: 2px 0 0;
+  font-size: 25px;
+  line-height: 1.25;
+  font-weight: 600;
+}
+
+.table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.table th {
+  height: 38px;
+  padding: 0 14px;
+  background: var(--color-surface-muted);
+  color: var(--color-text-muted);
+  font-size: 14px;
+  font-weight: 500;
+  text-align: start;
+  white-space: nowrap;
+}
+.table td {
+  height: var(--row-height);
+  padding: var(--space-2) 14px;
+  border-top: 1px solid var(--color-line);
+}
+.table tr[aria-selected="true"] td {
+  background: var(--color-accent-soft);
+}
+.table .end {
+  text-align: end;
+}
+
+.alert {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-accent-soft);
+}
+.alert-danger {
+  background: var(--color-danger-soft);
+}
+.alert-warning {
+  background: var(--color-warning-soft);
+}
+
+.dialog {
+  width: min(480px, calc(100vw - 32px));
+  padding: var(--space-5);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-raised);
+  color: inherit;
+  box-shadow: var(--shadow-overlay);
+}
+.dialog::backdrop {
+  background: rgb(0 0 0 / 0.45);
+}
+
+.empty {
+  padding: var(--space-7) var(--space-4);
+  text-align: center;
+  color: var(--color-text-soft);
+}
+.empty > .btn {
+  margin-top: var(--space-4);
+}
+.skeleton {
+  height: 14px;
+  border-radius: var(--radius-sm);
+  background: var(--color-line);
+}
+
+/* Layout: a side menu on a wide screen, a row of links above the content on a narrow one. */
+.app {
+  display: grid;
+  grid-template-columns: var(--side-width) minmax(0, 1fr);
+  min-height: 100vh;
+}
+.side {
+  padding: var(--space-5) 14px;
+  border-inline-end: 1px solid var(--color-line);
+  background: var(--color-surface-muted);
+}
+.side strong {
+  display: block;
+  padding: 0 10px var(--space-4);
+  font-size: 17px;
+}
+.side a {
+  display: flex;
+  align-items: center;
+  min-height: var(--control-height);
+  padding: 0 10px;
+  border-radius: var(--radius-sm);
+  color: var(--color-text-soft);
+  text-decoration: none;
+}
+.side a:hover {
+  color: var(--color-text);
+}
+.side a[aria-current="page"] {
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+  font-weight: 500;
+}
+.main {
+  display: grid;
+  align-content: start;
+  gap: var(--space-5);
+  width: 100%;
+  max-width: var(--page-width);
+  padding: var(--space-5) var(--space-6);
+}
+.topbar,
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.topbar > :first-child,
+.toolbar > .grow {
+  margin-inline-end: auto;
+}
+.only-narrow {
+  display: none;
+}
+@media (max-width: 760px) {
+  .app {
+    display: block;
+  }
+  .side {
+    padding: var(--space-3) var(--space-4);
+    border-inline-end: 0;
+    border-block-end: 1px solid var(--color-line);
+  }
+  .side strong {
+    padding: 0 0 var(--space-2);
+  }
+  .side nav {
+    display: flex;
+    gap: var(--space-1);
+    overflow-x: auto;
+  }
+  .side a {
+    white-space: nowrap;
+  }
+  .main {
+    padding: var(--space-4);
+    gap: var(--space-4);
+  }
+  .only-wide {
+    display: none;
+  }
+  .only-narrow {
+    display: grid;
+    gap: var(--space-3);
+  }
+}
+
+/* Directional icons (arrows, "next") turn over in a right-to-left page; others do not. */
+[dir="rtl"] .icon-directional {
+  transform: scaleX(-1);
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
