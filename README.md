@@ -24,6 +24,7 @@ from the "Agent notes" section of the project's `PROJECT_CONTEXT.md`.
 
 ## Changes
 
+- 0.11.1: the guard tells a subagent the assignments that hide key files, so that auto mode does not refuse a command because a hook changed it. A command without them still gets them added.
 - 0.11.0: a guard for subagents (`~/.claude/dev-workflow-guard.json`): protected files and ports, no merge / deploy / publish / force-push / stopping of programs, writing only in the project and in a folder of the agent's own, scripts run only from there, key files hidden from programs, a log of refusals. The main session is never checked.
 - 0.10.1: the Python coverage command of the lost-test check has a PowerShell form next to the bash one.
 - 0.10.0: `prune-tests` checks for lost tests with a branch-coverage diff (before and after the cleanup) plus a few hand mutations on error, data-loss and security paths, instead of `mutmut`, which does not run on Windows and is slow. Mutation tools (Stryker, `cargo-mutants`, `cosmic-ray`) run only on request.
@@ -73,7 +74,9 @@ that checks its calls of Bash, PowerShell, Monitor, Read, Grep, Glob, Write, Edi
 - `protected`: a file name (protected everywhere) or a path; no reading, no writing. A name covers its copies
   (`app.env.bak`), but not `app.env.example`, `.sample`, `.template`, `.dist`.
 - `ports`: live services on this machine. `commands`: regular expressions of commands only the main session runs.
-- `no_env_files`: variables that name a file with keys; for programs of a subagent they point at a missing file.
+- `no_env_files`: variables that name a file with keys; for programs of a subagent they point at a missing file. The
+  agent is told at its start to write these assignments itself, because Claude Code's auto mode refuses a command that a
+  hook changed after the review; a command without them still gets them added.
 - A project may add to each list. A worktree counts as its project.
 - Always refused: `gh pr merge`, changes of releases and settings on GitHub, pushes to `main` or with `--force` (`--force-with-lease`
   on your own branch is allowed),

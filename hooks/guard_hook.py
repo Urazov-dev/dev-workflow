@@ -3,8 +3,10 @@ PreToolUse and SubagentStart hook of the dev-workflow plugin: keeps subagents aw
 A call with an `agent_id` is checked by guard_rules against the user's policy (guard_policy); a refusal is told to the
 agent and written to a log. SubagentStart makes the agent's own folder and tells it the rules.
 Layer: entry point (hook). Exports: main(stdin), log_path().
-The main session has no `agent_id` and is never checked. A program started through Bash gets the variables of
-`no_env_files` pointed at a file that does not exist, so it finds no keys by accident.
+The main session has no `agent_id` and is never checked. A program started through Bash or PowerShell gets the
+variables of `no_env_files` pointed at a file that does not exist, so it finds no keys by accident. The agent is told to
+write these assignments itself: auto mode refuses a call whose input a hook changed after it was reviewed, so a command
+that already starts with them is left as it is. One without them still gets them added.
 Breaks easily: an error of the guard refuses the call of a subagent (fail closed), but never touches the main session.
 """
 
@@ -70,6 +72,11 @@ def _scene(payload):
 
 def _rules(scene):
     policy = scene.policy
+    hiding = "".join(
+        f"\nIn {tool}, start every command that runs a program or names a script with exactly: {prefix}"
+        for tool in ("Bash", "PowerShell")
+        if (prefix := _prefix(tool, scene))
+    )
     return (
         f"dev-workflow guard: your own folder is {Path(scene.own).as_posix()}. You may change any code of the project. "
         "Put every script and note into your own folder and "
@@ -77,19 +84,28 @@ def _rules(scene):
         "in the working tree of the project and in your own folder. Out of reach: "
         + (", ".join([*policy.protected, *(f"port {port}" for port in policy.ports)]) or "nothing by name")
         + ". Merging, deploying, publishing, force-pushing and stopping programs or services are for the main session. "
-        "A refused call is logged: do not work around it; do without it or say in your report what you needed."
+        "A refused call is logged: do not work around it; do without it or say in your report what you needed." + hiding
     )
+
+
+def _prefix(tool, scene):
+    """The assignments that hide the key files from what a command starts; "" without variables to set."""
+    missing = (Path(scene.own) / "no-keys.env").as_posix()
+    missing = missing.replace("'", "''" if tool == "PowerShell" else "'\\''")
+    form = "$env:{}='{}'; " if tool == "PowerShell" else "export {}='{}'; "
+    return "".join(form.format(name, missing) for name in scene.policy.no_env_files)
 
 
 def _without_keys(tool_input, tool, scene):
     """The same call with the key files hidden; None when there is nothing to change."""
-    names, command = scene.policy.no_env_files, str(tool_input.get("command") or "")
-    if not names or tool not in ("Bash", "PowerShell") or not PROGRAMS.search(command):
+    command = str(tool_input.get("command") or "")
+    if tool not in ("Bash", "PowerShell") or not PROGRAMS.search(command):
         return None
-    missing = (Path(scene.own) / "no-keys.env").as_posix()
-    missing = missing.replace("'", "''" if tool == "PowerShell" else "'\\''")
-    form = "$env:{}='{}'; " if tool == "PowerShell" else "export {}='{}'; "
-    return {**tool_input, "command": "".join(form.format(name, missing) for name in names) + command}
+    prefix = _prefix(tool, scene)
+    # only the exact text counts: another path or a missing variable would leave the keys in sight
+    if not prefix or command.startswith(prefix.rstrip()):
+        return None
+    return {**tool_input, "command": prefix + command}
 
 
 def _answer(event, **fields):
