@@ -267,24 +267,6 @@ def test_forced_restore_keeps_the_old_file_as_bak(tmp_path):
     assert (env.project / NAME).read_bytes() == b"# context\n"
 
 
-@pytest.mark.parametrize(
-    "url, local",
-    [
-        ("C:\\x\\r.git", True),
-        ("C:/x/r.git", True),
-        ("/srv/r.git", True),
-        ("../r.git", True),
-        ("\\\\srv\\r", True),
-        ("file:///x/r.git", True),
-        ("github.com:o/r.git", False),  # scp form without user@: must go through the gh check
-        ("git@github.com:o/r.git", False),
-        ("https://github.com/o/r", False),
-    ],
-)
-def test_only_unmistakably_local_remotes_skip_the_privacy_check(url, local):
-    assert bool(bc.LOCAL_REMOTE.match(url)) is local
-
-
 def test_url_remote_without_gh_is_not_treated_as_private(tmp_path, monkeypatch):
     env = make_env(tmp_path)
     git("remote", "set-url", "origin", "github.com:o/ctx.git", cwd=env.to)
@@ -307,13 +289,6 @@ def test_second_forced_restore_keeps_both_backups_of_local_edits(tmp_path):
         assert bc.restore(env.project, env.to, force=True)["ok"] is True
     assert (env.project / (NAME + ".bak")).read_bytes() == b"# edit 1\n"
     assert (env.project / (NAME + ".bak1")).read_bytes() == b"# edit 2\n"
-
-
-def test_project_that_gets_an_origin_later_still_owns_its_backup(tmp_path):
-    env = make_env(tmp_path)
-    bc.backup(env.project, env.to)
-    git("remote", "add", "origin", "https://example.invalid/app.git", cwd=env.project)
-    assert bc.backup(env.project, env.to)["ok"] is True
 
 
 def test_drive_root_project_is_refused(tmp_path, capsys):

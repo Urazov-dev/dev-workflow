@@ -2,7 +2,8 @@
 Backs up a project's PROJECT_CONTEXT.md (kept outside the project's git) into a private git repo of contexts:
 <backup>/<project folder name>/PROJECT_CONTEXT.md, then commits and pushes there. --restore copies it back into
 a project that has lost its file.
-Layer: CLI + adapter (file copy, git in the backup repo); no business rules beyond which path goes where.
+Layer: CLI + adapter (file copy, git and gh), and which path goes where; the owner and privacy rules are in
+backup_rules.py.
 The backup folder comes from --to, or from "context_backup" in ~/.claude/dev-workflow.json (or the file named by
 DEV_WORKFLOW_CONFIG), set by /dev-workflow:setup.
 Output is JSON ({ok, action, path, committed, pushed, ...}); exit 1 only when something went wrong.
@@ -16,14 +17,16 @@ Run: python backup_context.py [--project <repo>] [--to <backup clone>] [--restor
 import argparse
 import json
 import os
-import re
 import shutil
 import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import backup_rules  # noqa: E402
+
 NAME = "PROJECT_CONTEXT.md"
-LOCAL_REMOTE = re.compile(r"^(?:[A-Za-z]:[\\/]|/|\.{1,2}[\\/]|\\\\|file://)")  # C:\ C:/ / ./ ../ \\server file://
 SOURCE = "SOURCE"  # next to the backup: origin URL or path of the project it belongs to
 
 
@@ -63,19 +66,11 @@ def source_ids(project):
 
 
 def _owner_conflict(project, folder):
-    """An error text when the backup folder belongs to another project with the same folder name, else None.
-    A match on either the path or the origin is enough, so moving the project or changing its origin is fine."""
+    """The owner rule applied to the folder's SOURCE file; None for a folder that has none yet."""
     owner = folder / SOURCE
     if not owner.is_file():
         return None
-    recorded = [line.strip() for line in owner.read_text(encoding="utf-8").splitlines() if line.strip()]
-    mine = source_ids(project)
-    if set(recorded) & set(mine):
-        return None
-    return (
-        f"{folder} belongs to {', '.join(recorded)}; this project is {', '.join(mine)} (another project with the"
-        " same folder name, or this one was moved and its origin changed): pass --force to take it over"
-    )
+    return backup_rules.owner_conflict(folder, owner.read_text(encoding="utf-8"), source_ids(project))
 
 
 def remote_is_private(to):
@@ -84,7 +79,7 @@ def remote_is_private(to):
     url = _git(to, "remote", "get-url", "origin").stdout.strip()
     if not url:
         return None
-    if LOCAL_REMOTE.match(url):  # only an unmistakably local path; anything else is checked with gh
+    if backup_rules.is_local_remote(url):  # anything else is checked with gh
         return True
     try:
         view = subprocess.run(
@@ -98,7 +93,7 @@ def remote_is_private(to):
         return None
     if view.returncode != 0:
         return None
-    return view.stdout.strip().upper() == "PRIVATE"
+    return backup_rules.is_private_visibility(view.stdout)
 
 
 def backup(project, to, push=True, force=False):
@@ -131,10 +126,9 @@ def backup(project, to, push=True, force=False):
             return {**result, "ok": False, "error": (commit.stderr or commit.stdout).strip()}
         result["committed"] = True
     if push and _unpushed(to):  # also a commit left behind by an earlier failed or skipped push
-        private = remote_is_private(to)
-        if private is not True:
-            why = "the backup repo is not private" if private is False else "could not check that it is private"
-            return {**result, "ok": private is None, "note": f"committed locally, push skipped: {why}"}
+        refusal = backup_rules.push_refusal(remote_is_private(to))
+        if refusal:
+            return {**result, **refusal}
         pushed = _git(to, "push", "-q", "-u", "origin", "HEAD")  # -u: the first push of a new clone
         result["pushed"] = pushed.returncode == 0
         result.pop("note", None)
