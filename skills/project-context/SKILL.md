@@ -52,6 +52,9 @@ Rules that follow from it:
 - No side effects at import / load time (no threads, network, file writes): they start from the entry point.
 - Example: a "transcribe" endpoint (transport) only validates the request and calls the job service's `submit(...)`; the job service (service) decides queueing and stores the job through the job store (shared state, owns the dict and its lock); the model wrapper is an adapter; `main` (entry point) only builds the app and starts the worker.
 
+### User interface
+- UI follows the project's `DESIGN.md`. A new project without one takes it from the `design-system` skill of this plugin. No colours, sizes or fonts outside of its tokens.
+
 ### File headers and map
 - Every code file starts with a 5–10 line header comment in the language's usual form (docstring, `//` or `/** */` block, `#`): responsibility, layer, main functions or exports, dependencies, what breaks easily. No line numbers in it.
 - The context's code map names every module, its layer, what it owns and its test file; update it when modules change. Add the test file to existing maps when their modules are touched.

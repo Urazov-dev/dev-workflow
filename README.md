@@ -12,6 +12,7 @@ test and review agents, project-context rules and documentation checks.
 | Skill `project-context` | `skills/project-context/SKILL.md` | Rules: `PROJECT_CONTEXT.md` with a line index, English docs, git flow, no Claude attribution. |
 | Skill `setup` | `skills/setup/SKILL.md` | `/dev-workflow:setup`: picks the model of each service agent once per machine (`~/.claude/dev-workflow.json`). |
 | Skill `prune-tests` | `skills/prune-tests/SKILL.md` | `/dev-workflow:prune-tests`: one-off cleanup of a project's tests down to the test budget, as its own PR. |
+| Skill `design-system` | `skills/design-system/SKILL.md` | One look for new projects: `DESIGN.md` (rules and values), `tokens.css`, `components.css` and `example.html`. Light and dark; English, Russian, Hebrew. |
 | Index builder | `scripts/update_manual_index.py` | Line index of `## ` sections at the top of a long `.md` file. |
 | Stale-reference check | `scripts/check_doc_refs.py` | Names in backticks that no longer exist in the repo; JSON output. |
 | Context backup | `scripts/backup_context.py` | Copies `PROJECT_CONTEXT.md` into a private contexts repo (`<repo>/<project>/PROJECT_CONTEXT.md`), commits and pushes; `--restore` brings it back. |
@@ -24,6 +25,7 @@ from the "Agent notes" section of the project's `PROJECT_CONTEXT.md`.
 
 ## Changes
 
+- 0.12.0: skill `design-system`: a neutral, dense style for services, tables and calendars in the open DESIGN.md format, with the values and components as plain CSS, light and dark themes, right-to-left layout, a month view and an example page. New projects copy it; a project with a `DESIGN.md` of its own keeps it.
 - 0.11.2: the guard refuses a plain assignment of a key file (not only `export`) and taking away the variables that hide the key files; `python3` gets them hidden as `python` does.
 - 0.11.1: the guard tells a subagent the assignments that hide key files, so that auto mode does not refuse a command because a hook changed it. A command without them still gets them added.
 - 0.11.0: a guard for subagents (`~/.claude/dev-workflow-guard.json`): protected files and ports, no merge / deploy / publish / force-push / stopping of programs, writing only in the project and in a folder of the agent's own, scripts run only from there, key files hidden from programs, a log of refusals. The main session is never checked.

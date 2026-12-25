@@ -1,7 +1,7 @@
 {
   "name": "dev-workflow",
-  "version": "0.11.2",
-  "description": "Shared workflow for small projects: test-writer and code-reviewer agents, project-context rules, documentation index stale-reference checks and a guard for subagents.",
+  "version": "0.12.0",
+  "description": "Shared workflow for small projects: test-writer and code-reviewer agents, project-context rules, documentation index stale-reference checks, a design system and a guard for subagents.",
   "author": {
     "name": "Urazov-dev",
     "url": "https://github.com/Urazov-dev"

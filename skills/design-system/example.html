@@ -1,0 +1,324 @@
+<!doctype html>
+<!--
+  A whole page made of tokens.css and components.css: open it in a browser, switch the language and the theme.
+  Invented data. The few styles below belong to this page only. The fonts are not loaded here: without IBM Plex Sans
+  on the computer the browser shows its own font.
+-->
+<html lang="en" dir="ltr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Neutral: example page</title>
+    <link rel="stylesheet" href="tokens.css" />
+    <link rel="stylesheet" href="components.css" />
+    <style>
+      .search {
+        width: 260px;
+      }
+      .day {
+        display: grid;
+        gap: var(--space-2);
+      }
+      .line {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--space-3);
+      }
+      .form {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+        gap: var(--space-4);
+        margin-block: var(--space-4);
+      }
+      @media (width < 760px) {
+        .search {
+          width: 100%;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app">
+      <aside class="side">
+        <strong data-t="studio"></strong>
+        <nav id="menu"></nav>
+      </aside>
+      <main class="main">
+        <header class="topbar">
+          <h1 data-t="schedule"></h1>
+          <div class="segmented" id="languages" role="group" aria-label="Language">
+            <button type="button" data-lang="en">EN</button>
+            <button type="button" data-lang="ru">RU</button>
+            <button type="button" data-lang="he">HE</button>
+          </div>
+          <button type="button" class="btn" id="theme" data-t="theme"></button>
+          <button type="button" class="btn btn-primary" id="add" data-t="add"></button>
+        </header>
+
+        <dl class="stats">
+          <div>
+            <dt data-t="classes"></dt>
+            <dd class="num">5</dd>
+          </div>
+          <div>
+            <dt data-t="free"></dt>
+            <dd class="num">17</dd>
+          </div>
+          <div>
+            <dt data-t="unpaid"></dt>
+            <dd class="num">3</dd>
+          </div>
+        </dl>
+
+        <div class="toolbar">
+          <input class="input search grow" id="search" type="search" />
+          <span class="muted num" id="found" role="status"></span>
+        </div>
+
+        <div class="table-wrap only-wide">
+          <table class="table">
+            <thead id="head"></thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+        <div class="only-narrow" id="cards"></div>
+        <div class="only-wide"><div class="month" id="month"></div></div>
+        <div class="card empty" id="empty" hidden>
+          <p data-t="nothing"></p>
+          <button type="button" class="btn" id="clear" data-t="clear"></button>
+        </div>
+
+        <section class="card">
+          <h2 data-t="guest"></h2>
+          <div class="form">
+            <div class="field">
+              <label for="name" data-t="name"></label>
+              <input class="input" id="name" autocomplete="name" />
+            </div>
+            <div class="field">
+              <label for="phone" data-t="phone"></label>
+              <input
+                class="input"
+                id="phone"
+                type="tel"
+                dir="ltr"
+                value="05"
+                aria-invalid="true"
+                aria-describedby="phone-error"
+              />
+              <span class="error" id="phone-error" data-t="phoneError"></span>
+            </div>
+          </div>
+          <div class="toolbar">
+            <button type="button" class="btn btn-primary" data-t="save"></button>
+            <button type="button" class="btn" data-t="cancel"></button>
+            <button type="button" class="btn" disabled data-t="saving"></button>
+            <button type="button" class="btn btn-danger" id="remove" data-t="remove"></button>
+          </div>
+        </section>
+        <p class="alert alert-warning" data-t="notice"></p>
+      </main>
+    </div>
+
+    <dialog class="dialog" id="dialog" aria-labelledby="dialog-title">
+      <h3 id="dialog-title" data-t="add"></h3>
+      <p class="muted" data-t="dialogText"></p>
+      <form method="dialog" class="toolbar" style="margin-top: var(--space-5)">
+        <button class="btn" data-t="cancel"></button>
+        <button class="btn btn-primary" data-t="choose"></button>
+      </form>
+    </dialog>
+
+    <dialog class="dialog" id="ask" aria-labelledby="ask-title">
+      <h3 id="ask-title" data-t="removeAsk"></h3>
+      <p class="muted" data-t="removeText"></p>
+      <form method="dialog" class="toolbar" style="margin-top: var(--space-5)">
+        <button class="btn" data-t="keep"></button>
+        <button class="btn btn-danger" data-t="remove"></button>
+      </form>
+    </dialog>
+
+    <script>
+      const texts = {
+        en: {
+          studio: "Workshop", schedule: "Schedule", theme: "Theme", add: "Add a class", classes: "Classes this week",
+          free: "Free places", unpaid: "Waiting for payment", search: "Search by name", nothing: "No class has this name.",
+          clear: "Clear the search", guest: "Sign up a guest", name: "Name", phone: "Phone",
+          phoneError: "The number is too short. Enter 10 digits.", save: "Sign up", cancel: "Cancel", saving: "Saving",
+          remove: "Cancel the class", notice: "The kiln is being repaired until Thursday. Pottery classes are not affected.",
+          removeAsk: "Cancel this class?", removeText: "4 guests get a message. This cannot be undone.", keep: "Keep it",
+          dialogText: "Choose the day first. The time and the teacher come next.", choose: "Choose a day",
+          menu: ["Schedule", "Guests", "Teachers", "Payments"], head: ["When", "Class", "Length", "Places", "Price"],
+          places: { zero: "Full", one: "# place", other: "# places" },
+          names: ["Potter's wheel for beginners", "Watercolour: light and shadow", "Woodwork: a stool in one evening", "Linocut", "Bookbinding"],
+        },
+        ru: {
+          studio: "Мастерская", schedule: "Расписание", theme: "Тема", add: "Добавить занятие", classes: "Занятий на неделе",
+          free: "Свободных мест", unpaid: "Ждут оплаты", search: "Поиск по названию", nothing: "Занятий с таким названием нет.",
+          clear: "Очистить поиск", guest: "Записать гостя", name: "Имя", phone: "Телефон",
+          phoneError: "Номер слишком короткий. Введите 10 цифр.", save: "Записать", cancel: "Отмена", saving: "Сохраняем",
+          remove: "Отменить занятие", notice: "Печь ремонтируют до четверга. Занятия по керамике идут как обычно.",
+          removeAsk: "Отменить это занятие?", removeText: "4 гостя получат сообщение. Вернуть занятие нельзя.", keep: "Оставить",
+          dialogText: "Сначала выберите день, потом время и мастера.", choose: "Выбрать день",
+          menu: ["Расписание", "Гости", "Мастера", "Оплаты"], head: ["Когда", "Занятие", "Длится", "Места", "Цена"],
+          places: { zero: "Мест нет", one: "# место", few: "# места", many: "# мест", other: "# места" },
+          names: ["Гончарный круг для начинающих", "Акварель: свет и тень", "Столярка: табурет за вечер", "Линогравюра", "Переплёт"],
+        },
+        he: {
+          studio: "הסדנה", schedule: "לוח שיעורים", theme: "ערכת נושא", add: "הוספת שיעור", classes: "שיעורים השבוע",
+          free: "מקומות פנויים", unpaid: "ממתינים לתשלום", search: "חיפוש לפי שם", nothing: "אין שיעור בשם הזה.",
+          clear: "ניקוי החיפוש", guest: "רישום אורח", name: "שם", phone: "טלפון",
+          phoneError: "המספר קצר מדי. יש להזין 10 ספרות.", save: "רישום", cancel: "ביטול", saving: "שומרים",
+          remove: "ביטול השיעור", notice: "התנור בתיקון עד יום חמישי. שיעורי הקרמיקה מתקיימים כרגיל.",
+          removeAsk: "לבטל את השיעור?", removeText: "4 אורחים יקבלו הודעה. אי אפשר לשחזר את השיעור.", keep: "להשאיר",
+          dialogText: "קודם בוחרים יום, אחר כך שעה ומורה.", choose: "בחירת יום",
+          menu: ["לוח שיעורים", "אורחים", "מורים", "תשלומים"], head: ["מתי", "שיעור", "משך", "מקומות", "מחיר"],
+          places: { zero: "אין מקומות", one: "מקום אחד", two: "שני מקומות", other: "# מקומות" },
+          names: ["גלגל קדרות למתחילים", "צבעי מים: אור וצל", "נגרות: שרפרף בערב אחד", "הדפס לינוליאום", "כריכת ספרים"],
+        },
+      };
+      const classes = [
+        { at: "2027-01-12T18:30", hours: 2.5, places: 4, price: 180 },
+        { at: "2027-01-13T19:00", hours: 2, places: 6, price: 140 },
+        { at: "2027-01-14T18:00", hours: 3, places: 0, price: 260 },
+        { at: "2027-01-15T11:00", hours: 2, places: 2, price: 150 },
+        { at: "2027-01-17T17:00", hours: 2, places: 5, price: 120 },
+      ];
+      const byId = (id) => document.getElementById(id);
+      const root = document.documentElement;
+      const asked = new URLSearchParams(location.search);
+      let lang = Object.hasOwn(texts, asked.get("lang") ?? "") ? asked.get("lang") : "en";
+
+      function make(tag, className, ...content) {
+        const element = document.createElement(tag);
+        if (className) element.className = className;
+        element.append(...content);
+        return element;
+      }
+
+      function head(name, end) {
+        const cell = make("th", end ? "end" : "", name);
+        cell.scope = "col";
+        return cell;
+      }
+
+      function show() {
+        const text = texts[lang];
+        root.lang = lang;
+        root.dir = lang === "he" ? "rtl" : "ltr";
+        document.querySelectorAll("[data-t]").forEach((element) => (element.textContent = text[element.dataset.t]));
+        document.querySelectorAll("[data-lang]").forEach((button) =>
+          button.setAttribute("aria-pressed", String(button.dataset.lang === lang)),
+        );
+        byId("search").placeholder = text.search;
+        byId("search").setAttribute("aria-label", text.search);
+        byId("menu").replaceChildren(
+          ...text.menu.map((name, index) => {
+            const link = make("a", "", name);
+            link.href = "#";
+            if (index === 0) link.setAttribute("aria-current", "page");
+            return link;
+          }),
+        );
+        byId("head").replaceChildren(make("tr", "", ...text.head.map((name, i) => head(name, i === 2 || i === 4))));
+        month();
+        list();
+      }
+
+      // One week around the classes; "today" is 13 January 2027.
+      function month() {
+        const first = lang === "ru" ? 11 : 10; // Monday or Sunday
+        const time = new Intl.DateTimeFormat(lang, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+        const weekday = new Intl.DateTimeFormat(lang, { weekday: "short" });
+        const days = Array.from({ length: 7 }, (_, index) => new Date(2027, 0, first + index));
+        const heads = days.map((day) => make("div", "month-head", weekday.format(day)));
+        const cells = days.map((day) => {
+          const number = make("time", "num", String(day.getDate()));
+          number.dateTime = `2027-01-${String(day.getDate()).padStart(2, "0")}`;
+          const cell = make("div", day.getDate() < 13 ? "month-day past" : "month-day", number);
+          if (day.getDate() === 13) cell.setAttribute("aria-current", "date");
+          classes.forEach((item, index) => {
+            const at = new Date(item.at);
+            if (at.getDate() !== day.getDate()) return;
+            const name = texts[lang].names[index];
+            const event = make("a", item.places ? "month-event" : "month-event closed", make("bdi", "num", time.format(at)), " " + name);
+            event.href = "#";
+            event.title = name;
+            cell.append(event);
+          });
+          return cell;
+        });
+        byId("month").replaceChildren(...heads, ...cells);
+      }
+
+      function list() {
+        const text = texts[lang];
+        const day = new Intl.DateTimeFormat(lang, { weekday: "short", day: "numeric", month: "short" });
+        const time = new Intl.DateTimeFormat(lang, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+        const money = new Intl.NumberFormat(lang, { style: "currency", currency: "ILS", maximumFractionDigits: 0 });
+        const length = new Intl.NumberFormat(lang, { style: "unit", unit: "hour", unitDisplay: "short" });
+        const plural = new Intl.PluralRules(lang);
+        const badge = (count) => {
+          const form = count === 0 ? "zero" : plural.select(count);
+          const kind = count === 0 ? "" : count < 3 ? " badge-warning" : " badge-success";
+          return make("span", "badge" + kind, (text.places[form] ?? text.places.other).replace("#", count));
+        };
+        const wanted = byId("search").value.trim().toLocaleLowerCase(lang);
+        const found = classes
+          .map((item, index) => ({ ...item, name: text.names[index], date: new Date(item.at) }))
+          .filter((item) => item.name.toLocaleLowerCase(lang).includes(wanted));
+        byId("rows").replaceChildren(
+          ...found.map((item, index) => {
+            const when = make("td", "num", day.format(item.date), make("br"), make("bdi", "muted", time.format(item.date)));
+            const row = make("tr", "", when, make("td", "name", item.name));
+            row.append(make("td", "num end", length.format(item.hours)), make("td", "", badge(item.places)));
+            row.append(make("td", "num end", money.format(item.price)));
+            if (index === 0) row.setAttribute("aria-selected", "true");
+            return row;
+          }),
+        );
+        const signUp = (item) => {
+          const button = make("button", "btn btn-sm", text.save);
+          button.disabled = item.places === 0;
+          return button;
+        };
+        byId("cards").replaceChildren(
+          ...found.map((item) =>
+            make(
+              "article",
+              "card day",
+              make("div", "line", make("h3", "", item.name), badge(item.places)),
+              make("p", "muted num", day.format(item.date) + ", ", make("bdi", "", time.format(item.date))),
+              make("div", "line", make("span", "num", money.format(item.price)), signUp(item)),
+            ),
+          ),
+        );
+        byId("found").textContent = `${found.length} / ${classes.length}`;
+        byId("empty").hidden = found.length > 0;
+        document.querySelector(".table-wrap").hidden = found.length === 0;
+      }
+
+      byId("languages").addEventListener("click", (event) => {
+        if (event.target.dataset.lang) {
+          lang = event.target.dataset.lang;
+          show();
+        }
+      });
+      byId("theme").addEventListener("click", () => {
+        const dark = root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+        root.dataset.theme = dark ? "light" : "dark";
+      });
+      byId("search").addEventListener("input", list);
+      byId("clear").addEventListener("click", () => {
+        byId("search").value = "";
+        list();
+        byId("search").focus();
+      });
+      byId("add").addEventListener("click", () => byId("dialog").showModal());
+      byId("remove").addEventListener("click", () => byId("ask").showModal());
+      if (asked.get("theme")) root.dataset.theme = asked.get("theme");
+      show();
+    </script>
+  </body>
+</html>
