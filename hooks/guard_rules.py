@@ -40,7 +40,8 @@ FORBIDDEN = {  # what, as a regular expression on one simple command
     r"(npm|pnpm|yarn|twine|cargo|uv|poetry)\s+(publish|upload)": "publishing is for the main session",
     r"kill\s(.*\s)?\d+(\s|$)|(taskkill|pkill|killall|stop-process|spps)\b": "do not stop programs you did not start",
     r"(stop|restart|start|set|remove|new)-service\b|(sc|net)\s+(stop|start|delete|config|create)\b"
-    r"|systemctl\s+(--user\s+)?(stop|restart|start|disable|enable|kill)|docker\s+(stop|kill|rm|restart|compose\s+(down|stop|kill|rm|restart))\b"
+    r"|systemctl\s+(--user\s+)?(stop|restart|start|disable|enable|kill)|docker\s+(stop|kill|rm|restart)\b"
+    r"|docker(\s+|-)compose\s+([^\n]{0,200}\s)?(down|stop|kill|rm|restart)\b"
     r"|service\s+\S+\s+(stop|restart|start)|launchctl\s+(stop|unload|bootout|kill|remove)\b": (
         "services are for the main session"
     ),
@@ -291,7 +292,8 @@ def _may_write(path, cwd, scene, deletes=False):
     real = resolve(path, cwd)
     if not real:  # an unknown path is a danger only for what it deletes
         return "it is not clear from the command what is deleted; write the path out" if deletes else ""
-    if ".git" in Path(real).parts:
+    last = Path(real).name
+    if ".git" in Path(real).parts or (last.startswith(".") and fnmatch.fnmatch(".git", last.replace("[^", "[!"))):
         return "change the repository with git, not its files"
     if not _is_ours(real, scene):
         return f"writing outside of the project; your own folder is {Path(scene.own).as_posix()}"
