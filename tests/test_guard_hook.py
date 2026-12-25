@@ -271,3 +271,9 @@ def test_refused_hook_runs_as_the_plugin_script_would(world):
     result = run(HOOKS / "guard_hook.py", stdin=text.encode("utf-8"))
     assert result.returncode == 0
     assert denied(json.loads(result.stdout.decode("utf-8")))
+
+
+@pytest.mark.parametrize("program", ["python3 -m app", "python3.12 -m app", "py -m app"])
+def test_every_name_of_python_gets_the_key_files_hidden(world, capsys, program):
+    _, output = call_hook(capsys, payload(world, program))
+    assert output["hookSpecificOutput"]["updatedInput"]["command"].startswith("export APP_ENV_FILE='")

@@ -7,6 +7,7 @@ import json
 import os
 import subprocess
 import sys
+from dataclasses import replace
 
 import pytest
 
@@ -510,10 +511,90 @@ def test_honest_calls_the_review_found_are_allowed(world, command):
 
 
 def test_a_relative_path_into_a_protected_folder_is_refused(world):
-    from dataclasses import replace
-
     secret = (world.project.parent / "secret").as_posix()
     scene = scene_for(world)
     scene = replace(scene, policy=replace(scene.policy, protected=(secret,)))
     assert check("Bash", {"command": "cat ../secret/key.txt"}, scene)
     assert check("Bash", {"command": "cat ../secrets.txt"}, scene) == ""
+
+
+@pytest.mark.parametrize(
+    "tool, command",
+    [
+        # a plain assignment hands a key file to a program as `export` does
+        ("Bash", "X=app.env python t.py"),
+        ("Bash", "X=app.env; python t.py"),
+        ("Bash", "X=app.env"),
+        ("Bash", "X='@PROJ/app.env' python3 t.py"),
+        ("Bash", "X=D:/Data/a.json py t.py"),
+        ("Bash", "A=1 X=app.env.bak python t.py"),
+        ("Bash", "X='*.env' python t.py"),
+        ("Bash", "env X=app.env python t.py"),
+        ("Bash", "X='./My Files/app.env' python t.py"),
+        ("PowerShell", "$env:X='app.env'; python t.py"),
+        ("PowerShell", '$env:X = "app.env"'),
+        ("PowerShell", "$x = 'app.env'"),
+        ("PowerShell", "Set-Item env:X app.env"),
+        ("PowerShell", "[Environment]::SetEnvironmentVariable('X','app.env')"),
+        # taking the hiding assignment away lets a program find its own key file
+        ("Bash", "unset APP_ENV_FILE; python t.py"),
+        ("Bash", "unset -v OTHER APP_ENV_FILE && python t.py"),
+        ("Bash", "export -n APP_ENV_FILE; python t.py"),
+        ("Bash", "APP_ENV_FILE= python t.py"),
+        ("Bash", "export APP_ENV_FILE=; python t.py"),
+        ("Bash", "env -u APP_ENV_FILE python t.py"),
+        ("Bash", "timeout 60 env --unset=APP_ENV_FILE python t.py"),
+        ("Bash", "env -i python t.py"),
+        ("Bash", "env -i PATH=/usr/bin python t.py"),
+        ("Bash", 'bash -c "unset APP_ENV_FILE; python t.py"'),
+        ("PowerShell", "Remove-Item env:APP_ENV_FILE; python t.py"),
+        ("PowerShell", "rm Env:\\app_env_file"),
+        ("PowerShell", "Remove-Item -Path env:OTHER,env:APP_ENV_FILE"),
+        ("PowerShell", "Remove-Item env:APP_*"),
+        ("PowerShell", "$env:APP_ENV_FILE=$null; python t.py"),
+        ("PowerShell", "$env:APP_ENV_FILE = ''"),
+        # what `env -u` removes is not the command: the script behind it is still checked
+        ("Bash", "env -u OTHER python @SHARED/probe.py"),
+    ],
+)
+def test_assignments_that_reach_or_show_the_key_files_are_refused(world, tool, command):
+    assert call(world, tool, command) != ""
+
+
+@pytest.mark.parametrize(
+    "tool, command",
+    [
+        ("Bash", "ENV=production python t.py"),
+        ("Bash", "X=app.env.example python t.py"),
+        ("Bash", "X=.env.sample; python t.py"),
+        ("Bash", "export APP_ENV_FILE='@OWN/no-keys.env'; python t.py"),
+        ("Bash", "APP_ENV_FILE=@OWN/no-keys.env python t.py"),
+        ("Bash", "APP_ENV_FILE=/dev/null python t.py"),
+        ("Bash", "env -i APP_ENV_FILE=@OWN/no-keys.env python t.py"),
+        ("Bash", "env -u OTHER python t.py"),
+        ("Bash", "unset OTHER; python t.py"),
+        ("Bash", "unset -f APP_ENV_FILE"),
+        ("Bash", "OTHER= python t.py"),
+        ("Bash", "MSG='docs: say what app.env is for'; git commit -m \"$MSG\""),
+        ("Bash", 'git commit -m "unset APP_ENV_FILE and X=app.env are refused"'),
+        ("Bash", 'grep -rn "X=app.env" docs'),
+        ("Bash", 'grep -rn "unset APP_ENV_FILE" docs'),
+        ("Bash", "cat > @OWN/note.md <<'EOF'\nX=app.env\nunset APP_ENV_FILE\nenv -i python\nEOF"),
+        ("Bash", "rm env:APP_ENV_FILE"),
+        ("PowerShell", "$env:APP_ENV_FILE='@OWN/no-keys.env'; python t.py"),
+        ("PowerShell", "$env:ENV = 'production'"),
+        ("PowerShell", "$env:X=$null"),
+        ("PowerShell", "$APP_ENV_FILE = $null"),
+        ("PowerShell", "Remove-Item env:OTHER"),
+        ("PowerShell", "$msg = 'keys live in app.env'"),
+    ],
+)
+def test_ordinary_assignments_are_allowed(world, tool, command):
+    assert call(world, tool, command) == ""
+
+
+@pytest.mark.parametrize("command", ["env -i python t.py", "unset APP_ENV_FILE"])
+def test_without_hiding_variables_removing_one_is_allowed(world, command):
+    scene = scene_for(world)
+    scene = replace(scene, policy=replace(scene.policy, no_env_files=()))
+    assert check("Bash", {"command": command}, scene) == ""

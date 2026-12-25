@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from guard_policy import Policy, in_worktree, on_main, project_of, same
-from guard_shell import UNKNOWN, parse, unwrap
+from guard_shell import UNKNOWN, parse, removed, unwrap
 
 SHELLS = {"bash", "sh", "zsh", "powershell", "pwsh"}
 INTERPRETERS = SHELLS | {"python", "python3", "py", "node", "deno", "ruby", "perl"}
@@ -88,6 +88,8 @@ def _command(command, scene, powershell, cwd=None):
                 return reason
         reason = (
             _reached([*_without_pattern(simple.words), *simple.writes], scene, simple.cwd)
+            or _assigned(simple, scene)
+            or _unhidden(simple, scene, powershell)
             or _forbidden(words, scene)
             or _git(words, simple.cwd, scene)
             or _writes(simple.words, words, simple.writes, simple.cwd, scene)
@@ -112,6 +114,23 @@ def _without_pattern(words):
 def _reached(words, scene, cwd):
     reason = next(filter(None, (_reach(word, scene) or _in_protected(word, cwd, scene) for word in words)), "")
     return reason or _port(" ".join(words), scene)  # `--port 8080` and `nc localhost 8080` are two words
+
+
+def _assigned(simple, scene):
+    """`X=app.env python t.py` hands a key file to a program as `export X=app.env` does. A sentence that only mentions
+    one (a message kept in a variable) is not a file: a value with blanks counts only when it starts like a path."""
+    for _, value, _ in simple.sets:
+        if "\n" in value or (re.search(r"\s", value) and not re.match(r"[A-Za-z]:|[\\/.~]", value)):
+            continue
+        inside = _in_protected(value, simple.cwd, scene) if re.search(r"[\\/]", value) else ""
+        if reason := _protected(value, scene) or _hidden_by_glob(value, scene) or inside:
+            return reason
+    return ""
+
+
+def _unhidden(simple, scene, powershell):
+    name = removed(simple, scene.policy.no_env_files, powershell)
+    return f"`{name}` hides the key files from your programs; leave it as it is set" if name else ""
 
 
 def _in_protected(word, cwd, scene):
