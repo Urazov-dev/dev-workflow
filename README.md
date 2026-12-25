@@ -24,6 +24,7 @@ from the "Agent notes" section of the project's `PROJECT_CONTEXT.md`.
 
 ## Changes
 
+- 0.11.2: the guard refuses a plain assignment of a key file (not only `export`) and taking away the variables that hide the key files; `python3` gets them hidden as `python` does.
 - 0.11.1: the guard tells a subagent the assignments that hide key files, so that auto mode does not refuse a command because a hook changed it. A command without them still gets them added.
 - 0.11.0: a guard for subagents (`~/.claude/dev-workflow-guard.json`): protected files and ports, no merge / deploy / publish / force-push / stopping of programs, writing only in the project and in a folder of the agent's own, scripts run only from there, key files hidden from programs, a log of refusals. The main session is never checked.
 - 0.10.1: the Python coverage command of the lost-test check has a PowerShell form next to the bash one.
@@ -76,7 +77,10 @@ that checks its calls of Bash, PowerShell, Monitor, Read, Grep, Glob, Write, Edi
 - `ports`: live services on this machine. `commands`: regular expressions of commands only the main session runs.
 - `no_env_files`: variables that name a file with keys; for programs of a subagent they point at a missing file. The
   agent is told at its start to write these assignments itself, because Claude Code's auto mode refuses a command that a
-  hook changed after the review; a command without them still gets them added.
+  hook changed after the review; a command without them still gets them added. Taking such a variable away is refused
+  (`unset`, `env -u`, `env -i`, `export -n`, an empty value, `Remove-Item env:NAME`, `$env:NAME=$null`).
+- A plain assignment (`X=app.env python t.py`, `$env:X='app.env'`) is checked for protected files as `export` is; a
+  value with blanks counts only when it starts like a path, so that a message kept in a variable stays allowed.
 - A project may add to each list. A worktree counts as its project.
 - Always refused: `gh pr merge`, changes of releases and settings on GitHub, pushes to `main` or with `--force` (`--force-with-lease`
   on your own branch is allowed),
@@ -89,7 +93,9 @@ that checks its calls of Bash, PowerShell, Monitor, Read, Grep, Glob, Write, Edi
 - An error of the guard or a broken policy file refuses the calls of subagents, never those of the main session.
 
 It protects against mistakes, not against malice: it reads the text of a command, and a program can build a path that no
-rule sees. Tools of MCP servers and WebFetch are not checked, and
+rule sees. A value taken from a variable the command does not set is not known and is not checked; neither is a relative
+path with blanks in a plain assignment (`X='My Files/app.env'`), or a variable removed through
+`[Environment]::SetEnvironmentVariable`, `eval` or `env -S`. Tools of MCP servers and WebFetch are not checked, and
 a search through a whole folder (`grep -r`) may read a protected file in it. When the hook cannot start (no `python` on
 `PATH`) or runs out of time, Claude Code lets the call through. For real isolation run agents under another account or in a container.
 

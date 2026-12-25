@@ -22,7 +22,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
 PROGRAMS = re.compile(
-    r"\b(python|py|node|npm|npx|pytest|uv|bash|sh|powershell|pwsh)\b|\.(py|js|sh|ps1)\b", re.IGNORECASE
+    r"\b(python[\d.]*|py|node|npm|npx|pytest|uv|bash|sh|powershell|pwsh)\b|\.(py|js|sh|ps1)\b", re.IGNORECASE
 )
 
 
