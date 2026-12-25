@@ -1,6 +1,6 @@
 """
-Decides whether a tool call of a subagent is refused. Layer: domain; it reads the disk only to resolve paths and to
-look into a script the agent is about to run.
+Decides whether a tool call of a subagent is refused. Layer: service; it reads the disk only to resolve paths and
+to look into a script the agent is about to run.
 Exports: Scene (policy, own folder, shared folder, cwd, env, plugin), check(tool, tool_input, scene) -> reason | "".
 Rules: protected files and live ports are out of reach; no merge, deploy, publishing or stopping of programs; writing
 and deleting only in the working trees of the project and in the agent's own folder; scripts run only from there.
@@ -14,7 +14,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from guard_policy import Policy, in_worktree, project_of, same
+from guard_policy import Policy, in_worktree, on_main, project_of, same
 from guard_shell import UNKNOWN, parse, unwrap
 
 SHELLS = {"bash", "sh", "zsh", "powershell", "pwsh"}
@@ -27,8 +27,8 @@ COPY = {"cp", "copy", "copy-item", "cpi", "ln", "rsync", "install"}  # only the 
 VALUE_OPTIONS = {"-itemtype", "-type", "-value", "-encoding", "-filter", "-include", "-exclude", "-erroraction", "-m"}
 VALUE_OPTIONS |= {"-name", "-newname", "--mode", "-s"}
 TEXT_OPTIONS = {"-m", "-am", "-qm", "-qam", "--message", "--title", "-t", "--body", "-b"}
-OUTPUT_OPTIONS = {"curl": ("-o", "--output"), "wget": ("-O", "--output-document"), "iwr": ("-OutFile",)}
-OUTPUT_OPTIONS |= {"invoke-webrequest": ("-OutFile",), "invoke-restmethod": ("-OutFile",)}
+OUTPUT_OPTIONS = {"curl": ("-o", "--output"), "wget": ("-O", "--output-document"), "iwr": ("-outfile",)}
+OUTPUT_OPTIONS |= {"invoke-webrequest": ("-outfile",), "invoke-restmethod": ("-outfile",), "irm": ("-outfile",)}
 HARMLESS_TARGETS = {"/dev/null", "nul", "/dev/stdout", "/dev/stderr", "/dev/tty"}
 FORBIDDEN = {  # what, as a regular expression on one simple command
     r"gh\s+pr\s+merge|gh\s+api\b[^\n]{0,300}/merge\b": "merging is for the main session",
@@ -38,7 +38,8 @@ FORBIDDEN = {  # what, as a regular expression on one simple command
     r"wrangler\b[^\n]{0,200}\b(deploy|publish|rollback|delete|secret|execute)\b": "deploying is for the main session",
     r"(npm|pnpm|yarn|twine|cargo|uv|poetry)\s+(publish|upload)": "publishing is for the main session",
     r"kill\s(.*\s)?\d+(\s|$)|(taskkill|pkill|killall|stop-process|spps)\b": "do not stop programs you did not start",
-    r"(stop|restart|start|set|remove|new)-service\b|(sc|net)\s+(stop|start|delete|config|create)\b": (
+    r"(stop|restart|start|set|remove|new)-service\b|(sc|net)\s+(stop|start|delete|config|create)\b"
+    r"|systemctl\s+(--user\s+)?(stop|restart|start|disable|enable|kill)|docker\s+(stop|kill|rm|restart)\b": (
         "services are for the main session"
     ),
     r"schtasks|(un)?register-scheduledtask": "scheduled tasks are for the main session",
@@ -78,8 +79,11 @@ def _command(command, scene, powershell, cwd=None):
         return "the command is too long to check; write the text with the Write tool"
     for simple in parse(command, cwd or scene.cwd, powershell, scene.env):
         words = unwrap(simple.words)
+        if _bare(words) == "cmd" and len(words) > 2:  # cmd /c "..."; Git Bash writes //c
+            if reason := _command(" ".join(words[2:]), scene, True, simple.cwd):
+                return reason
         reason = (
-            _reached([*_without_pattern(simple.words), *simple.writes], scene)
+            _reached([*_without_pattern(simple.words), *simple.writes], scene, simple.cwd)
             or _forbidden(words, scene)
             or _git(words, simple.cwd, scene)
             or _writes(simple.words, words, simple.writes, simple.cwd, scene)
@@ -101,9 +105,19 @@ def _without_pattern(words):
     return [word for i, word in enumerate(plain) if i != first]
 
 
-def _reached(words, scene):
-    reason = next(filter(None, (_reach(word, scene) for word in words)), "")
+def _reached(words, scene, cwd):
+    reason = next(filter(None, (_reach(word, scene) or _in_protected(word, cwd, scene) for word in words)), "")
     return reason or _port(" ".join(words), scene)  # `--port 8080` and `nc localhost 8080` are two words
+
+
+def _in_protected(word, cwd, scene):
+    """`../data/x` names no protected folder but lies in one."""
+    if UNKNOWN in word + cwd or word.startswith("-") or len(word) > 500:
+        return ""
+    path = _plain(os.path.normpath(os.path.join(cwd, word))) + "/"
+    folders = (entry for entry in scene.policy.protected if "/" in _plain(entry))
+    hit = next((entry for entry in folders if path.startswith(_plain(entry).rstrip("/") + "/")), "")
+    return f"`{hit}` holds keys or private data; work without it, on invented data" if hit else ""
 
 
 def _reach(text, scene):
@@ -120,7 +134,9 @@ def _protected(text, scene):
     plain = _plain(text)
     for entry in scene.policy.protected:
         before = r"(?<![\w.-])" if "/" not in _plain(entry) else r"(?<![\w-])"
-        if re.search(before + re.escape(_plain(entry).rstrip("/")) + r"(?![\w-]|\.\w)", plain):
+        if re.search(
+            before + re.escape(_plain(entry).rstrip("/")) + r"(?!\.(?:example|sample|template|dist)\b)(?![\w-])", plain
+        ):
             return f"`{entry}` holds keys or private data; work without it, on invented data"
     return ""
 
@@ -162,10 +178,15 @@ def _git(words, cwd, scene):
     action, arguments = "".join(words[i : i + 1]), words[i + 1 :]
     short = "".join(word[1:] for word in arguments if re.match(r"-[A-Za-z]", word))
     if action == "push":
-        forced = {"f", "d"} & set(short) or any(re.match(r"--(force|mirror|delete|all)", w) for w in arguments)
-        if forced or any(re.search(r"(^|[:/+])(main|master)$|^\+", word) for word in arguments):
+        real = resolve(folder, cwd)
+        forced = {"f", "d"} & set(short) or {"--force", "--mirror", "--delete", "--all"} & set(arguments)
+        to_main = any(re.search(r"(^|:)(refs/heads/)?(main|master)$|^\+", word) for word in arguments)
+        named = [word for word in arguments if not word.startswith("-")]
+        if forced or to_main or (len(named) < 2 and real and on_main(real)):
             return "push only your own branch, without force"
-    if (action == "reset" and "--hard" in arguments) or (action == "clean" and {"f", "d", "x"} & set(short)):
+    everything = action in ("checkout", "restore") and {".", "*", ":/"} & set(arguments) and "--staged" not in arguments
+    hard = (action == "reset" and "--hard" in arguments) or (action == "clean" and {"f", "d", "x"} & set(short))
+    if everything or hard:
         real = resolve(folder, cwd)
         if not (real and _is_ours(real, scene) and in_worktree(real)):
             return "in the main folder this throws away work that may not be yours; undo your own files by name"
@@ -197,14 +218,23 @@ def _writes(all_words, words, redirects, cwd, scene):
         targets += [destination] if destination else paths[-1:] if head in COPY else paths
     elif head == "sed" and any(re.match(r"-[a-zA-Z]*i|--in-place", word) for word in arguments):
         targets += _paths(arguments)[0][1:]
-    elif (options := OUTPUT_OPTIONS.get(_bare(words))) and any(option in arguments for option in options):
-        targets += [arguments[i + 1] for i, word in enumerate(arguments[:-1]) if word in options]
+    elif options := OUTPUT_OPTIONS.get(_bare(words)):
+        targets += [
+            arguments[i + 1] for i, word in enumerate(arguments[:-1]) if word in options or word.lower() in options
+        ]
         targets = [target for target in targets if target != "-" and target.lower() not in HARMLESS_TARGETS]
     elif head == "find" and {"-delete", "-exec", "-execdir"} & set(arguments):
         starts = arguments[: next(i for i, word in enumerate(arguments) if word.startswith("-"))]
         targets += starts or ["."]
-    deletes = head in DELETE or head == "find"
+    deletes = head in DELETE or (head == "find" and not {"-name", "-iname", "-path", "-regex"} & set(arguments))
+    if deletes and any(_is_whole_project(target, cwd, scene) for target in targets):
+        return "this deletes the whole project; name the files you made"
     return next(filter(None, (_may_write(target, cwd, scene, deletes) for target in targets)), "")
+
+
+def _is_whole_project(path, cwd, scene):
+    real = resolve(re.sub(r"(^|[\\/])\*(\.\*)?$", r"\1.", path), cwd)
+    return bool(real) and same(real) == same(scene.policy.project)
 
 
 def _paths(arguments, cmd_style=False):
@@ -284,6 +314,8 @@ def _runs(words, simple, scene, powershell):
                 + Path(scene.own).as_posix()
             )
         if real and _inside(real, scene.own):
+            if os.path.isfile(real) and os.path.getsize(real) > MAX_SCRIPT:
+                return "this script is too long to check"
             code += "\n" + _content(real)
     return _code(code, scene)
 

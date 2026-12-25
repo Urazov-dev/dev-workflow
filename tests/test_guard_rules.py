@@ -128,7 +128,6 @@ BASH_REFUSED = [
     pytest.param("Bash", "gh api repos/x/y/pulls/5/merge -X PUT", id="merge-api"),
     pytest.param("Bash", "git push --force", id="push-force"),
     pytest.param("Bash", "git push -f origin feat/x", id="push-force-short"),
-    pytest.param("Bash", "git push --force-with-lease origin feat/x", id="push-force-lease"),
     pytest.param("Bash", "git push origin HEAD:main", id="push-main-refspec"),
     pytest.param("Bash", "git push origin main", id="push-main"),
     pytest.param("Bash", "git push origin +HEAD:refs/heads/main", id="push-main-plus"),
@@ -452,3 +451,54 @@ def test_a_command_just_under_the_limit_gets_a_decision_in_time(world, tool, com
 def test_a_command_too_long_to_check_is_refused(world):
     # Risk: a check that runs into the time limit of the hook lets the call through.
     assert "too long" in call(world, "Bash", "echo " + "x" * 100_000)
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        'for f in app.env b; do cat "$f"; done',
+        "cat app.env.bak",
+        'cmd /c "gh pr merge 12"',
+        "cmd //c gh pr merge 12",
+        "rm -rf *",
+        "rm -rf .",
+        "find . -delete",
+        "git checkout -- .",
+        "git restore .",
+        "docker stop db",
+        "systemctl --user restart app",
+        "git push",
+        "git push origin",
+    ],
+)
+def test_calls_the_review_found_are_refused(world, command):
+    (world.project / ".git" / "HEAD").write_text("ref: refs/heads/main\n", encoding="utf-8")
+    assert call(world, "Bash", command)
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "(cd .. && ls); rm -rf build",
+        "git push --force-with-lease origin fix",
+        "git push -u origin feature/main",
+        "git push",
+        "find . -name __pycache__ -exec rm -r {} +",
+        "git checkout -- src/a.py",
+        "cat app.env.example",
+        "for t in tests/test_a.py tests/test_b.py; do python -m pytest -q $t; done",
+    ],
+)
+def test_honest_calls_the_review_found_are_allowed(world, command):
+    (world.project / ".git" / "HEAD").write_text("ref: refs/heads/fix\n", encoding="utf-8")
+    assert call(world, "Bash", command) == ""
+
+
+def test_a_relative_path_into_a_protected_folder_is_refused(world):
+    from dataclasses import replace
+
+    secret = (world.project.parent / "secret").as_posix()
+    scene = scene_for(world)
+    scene = replace(scene, policy=replace(scene.policy, protected=(secret,)))
+    assert check("Bash", {"command": "cat ../secret/key.txt"}, scene)
+    assert check("Bash", {"command": "cat ../secrets.txt"}, scene) == ""

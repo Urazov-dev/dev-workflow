@@ -59,7 +59,11 @@ def _scene(payload):
     shared = payload.get("scratchpad_dir") or os.path.join(tempfile.gettempdir(), "dev-workflow")
     own = Path(shared) / "agents" / re.sub(r"[^\w-]", "_", str(payload["agent_id"]))
     own.mkdir(parents=True, exist_ok=True)
-    env = {name: value for name, value in os.environ.items() if name.upper() in ("HOME", "USERPROFILE", "TEMP", "TMP")}
+    env = {
+        name: value
+        for name, value in os.environ.items()
+        if name.upper() in ("HOME", "USERPROFILE", "TEMP", "TMP", "TMPDIR")
+    }
     env.setdefault("HOME", str(Path.home()))
     return Scene(policy, str(own), shared, cwd, str(HERE.parent), env)
 
@@ -83,6 +87,7 @@ def _without_keys(tool_input, tool, scene):
     if not names or tool not in ("Bash", "PowerShell") or not PROGRAMS.search(command):
         return None
     missing = (Path(scene.own) / "no-keys.env").as_posix()
+    missing = missing.replace("'", "''" if tool == "PowerShell" else "'\\''")
     form = "$env:{}='{}'; " if tool == "PowerShell" else "export {}='{}'; "
     return {**tool_input, "command": "".join(form.format(name, missing) for name in names) + command}
 

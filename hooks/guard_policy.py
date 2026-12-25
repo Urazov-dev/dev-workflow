@@ -2,7 +2,8 @@
 What subagents may not touch on this machine: reads ~/.claude/dev-workflow-guard.json (DEV_WORKFLOW_GUARD overrides
 the path) and finds the part for a project. Paths and ports of a machine stay in that file, never in a repository.
 Layer: config, plus the adapter that finds the main folder of a git working tree by reading `.git` (no git process).
-Exports: Policy, load(path), config_path(), policy_for(config, folders), project_of(path), in_worktree(path).
+Exports: Policy, load(path), config_path(), policy_for(config, folders), project_of(path), in_worktree(path),
+on_main(path).
 File: {"projects": {"C:/Projects/app": {}}, "protected": ["app.env", "D:/Data"], "ports": [8080],
 "commands": ["app_service\\.ps1 (stop|restart)"], "no_env_files": ["APP_ENV_FILE"]}; a project may add to each list.
 Breaks easily: no file means no guard, but a broken file must raise, or a typing error would switch the guard off.
@@ -75,6 +76,18 @@ def in_worktree(path):
     folder = Path(os.path.realpath(path))
     mark = next((place / ".git" for place in (folder, *folder.parents) if (place / ".git").exists()), None)
     return bool(mark) and mark.is_file() and "worktrees" in mark.read_text(encoding="utf-8")
+
+
+def on_main(path):
+    """Whether the working tree of a path has `main` or `master` checked out."""
+    folder = Path(os.path.realpath(path))
+    mark = next((place / ".git" for place in (folder, *folder.parents) if (place / ".git").exists()), None)
+    if mark and mark.is_file():
+        mark = folder / mark.read_text(encoding="utf-8").partition("gitdir:")[2].strip()
+    try:
+        return (mark / "HEAD").read_text(encoding="utf-8").strip() in ("ref: refs/heads/main", "ref: refs/heads/master")
+    except (OSError, TypeError):
+        return False
 
 
 def policy_for(config, folders):

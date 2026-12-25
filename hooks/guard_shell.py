@@ -167,7 +167,7 @@ def parse(command, cwd, powershell=False, env=None):
 
 def _parse(command, cwd, powershell, known):
     text, bodies = (command, []) if powershell else _take_heredocs(command)
-    found, words, writes, heredoc, target = [], [], [], "", None
+    found, folders, words, writes, heredoc, target = [], [], [], [], "", None
 
     def finish():
         nonlocal words, writes, heredoc, cwd
@@ -186,8 +186,7 @@ def _parse(command, cwd, powershell, known):
             known[assigned[1].lower()] = assigned[2]
             words.pop(0)
         if words[:1] == ["for"] and len(words) > 1:
-            known[words[1].lower()] = UNKNOWN
-            words = []
+            known[words[1].lower()] = UNKNOWN  # its list stays, so that the rules see the paths in it
         if words[:1] and words[0] in ("export", "set", "local"):
             for assigned in filter(None, map(_ASSIGN.fullmatch, words[1:])):
                 known[assigned[1].lower()] = assigned[2]
@@ -220,6 +219,11 @@ def _parse(command, cwd, powershell, known):
         else:
             target = None
             finish()
+            for bracket in raw:  # a `cd` in ( ) ends with it
+                if bracket == "(":
+                    folders.append(cwd)
+                elif bracket == ")" and folders:
+                    cwd = folders.pop()
     finish()
     return found
 

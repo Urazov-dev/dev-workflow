@@ -57,7 +57,7 @@ Hooks run `python`, so Python 3.10+ must be on `PATH`.
 ## Guard for subagents
 
 A subagent shares the disk, the ports and the temporary folder with the main session. The guard is a `PreToolUse` hook
-that checks its calls of Bash, PowerShell, Monitor, Read, Grep, Glob, Write and Edit. It works in the projects named in
+that checks its calls of Bash, PowerShell, Monitor, Read, Grep, Glob, Write, Edit, MultiEdit and NotebookEdit. It works in the projects named in
 `~/.claude/dev-workflow-guard.json`; without this file it does nothing:
 
 ```json
@@ -70,20 +70,25 @@ that checks its calls of Bash, PowerShell, Monitor, Read, Grep, Glob, Write and 
 }
 ```
 
-- `protected`: a file name (protected everywhere) or a path; no reading, no writing.
+- `protected`: a file name (protected everywhere) or a path; no reading, no writing. A name covers its copies
+  (`app.env.bak`), but not `app.env.example`, `.sample`, `.template`, `.dist`.
 - `ports`: live services on this machine. `commands`: regular expressions of commands only the main session runs.
 - `no_env_files`: variables that name a file with keys; for programs of a subagent they point at a missing file.
 - A project may add to each list. A worktree counts as its project.
-- Always refused: `gh pr merge`, changes of releases and settings on GitHub, pushes to `main` or with force,
+- Always refused: `gh pr merge`, changes of releases and settings on GitHub, pushes to `main` or with `--force` (`--force-with-lease`
+  on your own branch is allowed),
   `git reset --hard` and `git clean` in the main folder (in a worktree they are allowed), deploying and publishing, stopping programs and services, scheduled tasks.
 - Writing and deleting: only in the working tree of the project and in the agent's own folder
   (`<scratchpad>/agents/<agent id>`, named to the agent when it starts). Scripts run only from there, and a script in the
-  own folder is read before it runs.
+  own folder is read before it runs. Without a scratchpad the own folder lies in the temporary folder of the system. A
+  target the guard cannot know (`"$OUT/a.txt"`) is refused only when something is deleted.
 - Refusals are written to `~/.claude/dev-workflow-guard.log` (time, agent, tool, reason; not the command).
 - An error of the guard or a broken policy file refuses the calls of subagents, never those of the main session.
 
 It protects against mistakes, not against malice: it reads the text of a command, and a program can build a path that no
-rule sees. Tools of MCP servers are not checked. For real isolation run agents under another account or in a container.
+rule sees. Tools of MCP servers and WebFetch are not checked, and
+a search through a whole folder (`grep -r`) may read a protected file in it. When the hook cannot start (no `python` on
+`PATH`) or runs out of time, Claude Code lets the call through. For real isolation run agents under another account or in a container.
 
 ## Doc tools by hand
 
