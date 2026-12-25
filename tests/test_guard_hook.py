@@ -241,6 +241,12 @@ def test_written_assignments_do_not_get_a_refused_command_through(world, capsys,
     assert denied(output)
 
 
+def test_the_key_file_exported_again_after_the_written_assignments_is_refused(world, capsys):
+    command = f"{told_prefix(world, capsys, 'Bash')}export APP_ENV_FILE=app.env; python tool.py"
+    _, output = call_hook(capsys, payload(world, command))
+    assert denied(output)
+
+
 def test_subagent_start_without_key_variables_asks_for_no_assignments(world, capsys):
     write_policy(world, {**policy_json(world), "no_env_files": []})
     _, output = call_hook(capsys, payload(world, event="SubagentStart"))

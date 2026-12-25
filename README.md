@@ -24,6 +24,7 @@ from the "Agent notes" section of the project's `PROJECT_CONTEXT.md`.
 
 ## Changes
 
+- 0.11.1: the guard tells a subagent the assignments that hide key files, so that auto mode does not refuse a command because a hook changed it. A command without them still gets them added.
 - 0.11.0: a guard for subagents (`~/.claude/dev-workflow-guard.json`): protected files and ports, no merge / deploy / publish / force-push / stopping of programs, writing only in the project and in a folder of the agent's own, scripts run only from there, key files hidden from programs, a log of refusals. The main session is never checked.
 - 0.10.1: the Python coverage command of the lost-test check has a PowerShell form next to the bash one.
 - 0.10.0: `prune-tests` checks for lost tests with a branch-coverage diff (before and after the cleanup) plus a few hand mutations on error, data-loss and security paths, instead of `mutmut`, which does not run on Windows and is slow. Mutation tools (Stryker, `cargo-mutants`, `cosmic-ray`) run only on request.
