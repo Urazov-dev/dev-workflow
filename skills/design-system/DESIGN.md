@@ -183,7 +183,7 @@ Rules:
   themes, check the contrast, leave the rest.
 - Charts take their colours from a palette of their own. State colours are not for the series of a chart.
 
-Themes: the page follows the system. A switch sets `data-theme="light"` or `data-theme="dark"` on the `html` element.
+Themes (`light-dark()` in CSS, browsers from 2024 on): the page follows the system. A switch sets `data-theme="light"` or `data-theme="dark"` on the `html` element.
 The dark theme is not an inversion; its values are chosen.
 
 ## Typography
@@ -202,6 +202,9 @@ identifiers. The two sans families are drawn together, so a line with two script
 | `label` | 14 / 1.4 / 500 | Labels, heads of columns, badges. Nothing is smaller than 14px. |
 | `code` | 14 / 1.5 / 400 | Code. |
 
+In CSS a level is one value: `font: var(--text-h2)`. Text in fields is 16px on a touch screen (`--text-field`),
+because phones zoom into smaller ones.
+
 Rules:
 - Weights are 400, 500 and 600 only. No italics: Hebrew has none.
 - No capitals for whole words and no letter spacing: Hebrew has no capitals, and spacing spoils it.
@@ -211,7 +214,7 @@ Rules:
 
 ## Layout
 
-- Spacing is taken from the scale only: 4, 8, 12, 16, 24, 32, 48, 72. Inside a group 8 to 12, between groups 24,
+- Spacing is taken from the scale only: 4, 8, 12, 16, 24, 32, 48, 72 (and 2px inside a badge or a view switch). Inside a group 8 to 12, between groups 24,
   between large sections of a public page 48 to 72.
 - Desktop: a side menu of 216px and the content, at most 1200px wide. With fewer than four places to go, a row of
   links on top is enough.
@@ -219,6 +222,16 @@ Rules:
   of cards. The page itself never scrolls sideways; a wide table scrolls inside its own frame.
 - Order on a page: name and main action, key numbers if there are any, search and filters, data, details.
 - Check 390, 768 and 1440 pixels.
+
+Fixed sizes:
+
+| Token | Value | Use |
+|---|---|---|
+| `--control-height` | 38px | Buttons, fields, items of a menu; 44px on a touch screen. |
+| `--control-height-sm` | 32px | Small button, parts of a view switch; 44px on a touch screen. |
+| `--row-height` | 56px | Least height of a table row. |
+| `--side-width` | 216px | Side menu. |
+| `--page-width` | 1200px | Widest content. |
 
 Three languages:
 - The `html` element carries `lang` and `dir` (`rtl` for Hebrew).
@@ -270,6 +283,7 @@ disabled, and where it fits loading and error.
 | Card | `card` | One thing with its actions. For a list of equal things a table is better on a wide screen. |
 | Key numbers | `stats` | Up to four, in one frame. Only numbers that lead to a decision. |
 | Table | `table-wrap`, `table` | Numbers at the end side, the name of the row in weight 500. Sorting is shown by an arrow and `aria-sort`. |
+| Month | `month`, `month-head`, `month-day`, `month-event`, `month-more` | See Calendar below. Wide screens only. |
 | Message | `alert`, `alert-warning`, `alert-danger` | Stays in the page near its cause. |
 | Dialog | `dialog` | The `dialog` element. Short question, the action at the end. Escape closes it. |
 | Empty list | `empty` | One sentence and one button. |
@@ -280,7 +294,8 @@ Calendar:
 - Phone: a list by day. Week and month are views for a wide screen.
 - An event shows time, name and state. At most three events in a cell of a month, then "2 more".
 - The week starts on Sunday for Hebrew, on Monday for Russian, by the locale for English.
-- Today has the number in `accent`, a past day has `text-muted`.
+- Today has the number in `accent` (`aria-current="date"`), a past day has `text-muted` (class `past`), a full or
+  cancelled event has the class `closed`.
 
 Every control works with the keyboard, in the order of the page, with a visible focus. On a touch screen each target
 is at least 44px high.

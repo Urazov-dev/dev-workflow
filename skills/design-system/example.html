@@ -31,7 +31,7 @@
         gap: var(--space-4);
         margin-block: var(--space-4);
       }
-      @media (max-width: 760px) {
+      @media (width < 760px) {
         .search {
           width: 100%;
         }
@@ -83,6 +83,7 @@
           </table>
         </div>
         <div class="only-narrow" id="cards"></div>
+        <div class="only-wide"><div class="month" id="month"></div></div>
         <div class="card empty" id="empty" hidden>
           <p data-t="nothing"></p>
           <button type="button" class="btn" id="clear" data-t="clear"></button>
@@ -113,7 +114,7 @@
             <button type="button" class="btn btn-primary" data-t="save"></button>
             <button type="button" class="btn" data-t="cancel"></button>
             <button type="button" class="btn" disabled data-t="saving"></button>
-            <button type="button" class="btn btn-danger" data-t="remove"></button>
+            <button type="button" class="btn btn-danger" id="remove" data-t="remove"></button>
           </div>
         </section>
         <p class="alert alert-warning" data-t="notice"></p>
@@ -129,6 +130,15 @@
       </form>
     </dialog>
 
+    <dialog class="dialog" id="ask" aria-labelledby="ask-title">
+      <h3 id="ask-title" data-t="removeAsk"></h3>
+      <p class="muted" data-t="removeText"></p>
+      <form method="dialog" class="toolbar" style="margin-top: var(--space-5)">
+        <button class="btn" data-t="keep"></button>
+        <button class="btn btn-danger" data-t="remove"></button>
+      </form>
+    </dialog>
+
     <script>
       const texts = {
         en: {
@@ -137,6 +147,7 @@
           clear: "Clear the search", guest: "Sign up a guest", name: "Name", phone: "Phone",
           phoneError: "The number is too short. Enter 10 digits.", save: "Sign up", cancel: "Cancel", saving: "Saving",
           remove: "Cancel the class", notice: "The kiln is being repaired until Thursday. Pottery classes are not affected.",
+          removeAsk: "Cancel this class?", removeText: "4 guests get a message. This cannot be undone.", keep: "Keep it",
           dialogText: "Choose the day first. The time and the teacher come next.", choose: "Choose a day",
           menu: ["Schedule", "Guests", "Teachers", "Payments"], head: ["When", "Class", "Length", "Places", "Price"],
           places: { zero: "Full", one: "# place", other: "# places" },
@@ -148,6 +159,7 @@
           clear: "Очистить поиск", guest: "Записать гостя", name: "Имя", phone: "Телефон",
           phoneError: "Номер слишком короткий. Введите 10 цифр.", save: "Записать", cancel: "Отмена", saving: "Сохраняем",
           remove: "Отменить занятие", notice: "Печь ремонтируют до четверга. Занятия по керамике идут как обычно.",
+          removeAsk: "Отменить это занятие?", removeText: "4 гостя получат сообщение. Вернуть занятие нельзя.", keep: "Оставить",
           dialogText: "Сначала выберите день, потом время и мастера.", choose: "Выбрать день",
           menu: ["Расписание", "Гости", "Мастера", "Оплаты"], head: ["Когда", "Занятие", "Длится", "Места", "Цена"],
           places: { zero: "Мест нет", one: "# место", few: "# места", many: "# мест", other: "# места" },
@@ -159,6 +171,7 @@
           clear: "ניקוי החיפוש", guest: "רישום אורח", name: "שם", phone: "טלפון",
           phoneError: "המספר קצר מדי. יש להזין 10 ספרות.", save: "רישום", cancel: "ביטול", saving: "שומרים",
           remove: "ביטול השיעור", notice: "התנור בתיקון עד יום חמישי. שיעורי הקרמיקה מתקיימים כרגיל.",
+          removeAsk: "לבטל את השיעור?", removeText: "4 אורחים יקבלו הודעה. אי אפשר לשחזר את השיעור.", keep: "להשאיר",
           dialogText: "קודם בוחרים יום, אחר כך שעה ומורה.", choose: "בחירת יום",
           menu: ["לוח שיעורים", "אורחים", "מורים", "תשלומים"], head: ["מתי", "שיעור", "משך", "מקומות", "מחיר"],
           places: { zero: "אין מקומות", one: "מקום אחד", two: "שני מקומות", other: "# מקומות" },
@@ -175,13 +188,19 @@
       const byId = (id) => document.getElementById(id);
       const root = document.documentElement;
       const asked = new URLSearchParams(location.search);
-      let lang = texts[asked.get("lang")] ? asked.get("lang") : "en";
+      let lang = Object.hasOwn(texts, asked.get("lang") ?? "") ? asked.get("lang") : "en";
 
       function make(tag, className, ...content) {
         const element = document.createElement(tag);
         if (className) element.className = className;
         element.append(...content);
         return element;
+      }
+
+      function head(name, end) {
+        const cell = make("th", end ? "end" : "", name);
+        cell.scope = "col";
+        return cell;
       }
 
       function show() {
@@ -202,8 +221,35 @@
             return link;
           }),
         );
-        byId("head").replaceChildren(make("tr", "", ...text.head.map((name, i) => make("th", i === 4 ? "end" : "", name))));
+        byId("head").replaceChildren(make("tr", "", ...text.head.map((name, i) => head(name, i === 2 || i === 4))));
+        month();
         list();
+      }
+
+      // One week around the classes; "today" is 13 January 2027.
+      function month() {
+        const first = lang === "ru" ? 11 : 10; // Monday or Sunday
+        const time = new Intl.DateTimeFormat(lang, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+        const weekday = new Intl.DateTimeFormat(lang, { weekday: "short" });
+        const days = Array.from({ length: 7 }, (_, index) => new Date(2027, 0, first + index));
+        const heads = days.map((day) => make("div", "month-head", weekday.format(day)));
+        const cells = days.map((day) => {
+          const number = make("time", "num", String(day.getDate()));
+          number.dateTime = `2027-01-${day.getDate()}`;
+          const cell = make("div", day.getDate() < 13 ? "month-day past" : "month-day", number);
+          if (day.getDate() === 13) cell.setAttribute("aria-current", "date");
+          classes.forEach((item, index) => {
+            const at = new Date(item.at);
+            if (at.getDate() !== day.getDate()) return;
+            const name = texts[lang].names[index];
+            const event = make("a", item.places ? "month-event" : "month-event closed", make("bdi", "num", time.format(at)), " " + name);
+            event.href = "#";
+            event.title = name;
+            cell.append(event);
+          });
+          return cell;
+        });
+        byId("month").replaceChildren(...heads, ...cells);
       }
 
       function list() {
@@ -225,9 +271,8 @@
         byId("rows").replaceChildren(
           ...found.map((item, index) => {
             const when = make("td", "num", day.format(item.date), make("br"), make("bdi", "muted", time.format(item.date)));
-            const row = make("tr", "", when, make("td", "", make("strong", "", item.name)));
-            row.lastChild.firstChild.style.fontWeight = 500;
-            row.append(make("td", "num", length.format(item.hours)), make("td", "", badge(item.places)));
+            const row = make("tr", "", when, make("td", "name", item.name));
+            row.append(make("td", "num end", length.format(item.hours)), make("td", "", badge(item.places)));
             row.append(make("td", "num end", money.format(item.price)));
             if (index === 0) row.setAttribute("aria-selected", "true");
             return row;
@@ -271,6 +316,7 @@
         byId("search").focus();
       });
       byId("add").addEventListener("click", () => byId("dialog").showModal());
+      byId("remove").addEventListener("click", () => byId("ask").showModal());
       if (asked.get("theme")) root.dataset.theme = asked.get("theme");
       show();
     </script>

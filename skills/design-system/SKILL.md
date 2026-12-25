@@ -6,7 +6,7 @@ description: The design system for the user's projects (DESIGN.md with colours, 
 # design-system: one look for all projects
 
 Files next to this one:
-- `DESIGN.md`: the rules and the binding values, in the open DESIGN.md format. Read it before any UI work.
+- `DESIGN.md`: the rules and the binding values, in the open DESIGN.md format (version alpha). Read it before any UI work.
 - `tokens.css`: the values as CSS custom properties, both themes.
 - `components.css`: the components as plain classes; needs `tokens.css`.
 - `example.html`: a whole page made of them, to look at and to compare with.
@@ -27,4 +27,4 @@ Files next to this one:
 - Take a component from `components.css` before writing one. A new one uses tokens only and gets a line in the project's `DESIGN.md`.
 - A missing value is added as a token first, then used.
 - Before the review, go through the list "Before it is done" in `DESIGN.md` and look at the page itself, not only at the code.
-- Optional check of the format: `npx -y @google/design.md lint DESIGN.md`.
+- Optional check of the format: `npx -y @google/design.md@0.4.0 lint DESIGN.md` (needs the network; warnings on `motion` and on unused colours are expected).

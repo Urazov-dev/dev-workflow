@@ -1,5 +1,5 @@
-"""Tests for the files of the `design-system` skill: DESIGN.md, tokens.css and components.css agree with each other,
-and the colours can be read in both themes."""
+"""Tests for the files of the `design-system` skill: DESIGN.md and tokens.css have the same colours, scales, type levels
+and fixed sizes, components.css uses tokens only, and the colours can be read in both themes."""
 
 import re
 
@@ -64,10 +64,26 @@ def test_colors_have_enough_contrast(index, theme):
     assert not {pair: round(ratio, 2) for pair, (ratio, least) in ratios.items() if ratio < least}, theme
 
 
+def test_design_and_css_have_the_same_type_levels():
+    block = re.search(r"^typography:\n((?:  .+\n)+)", DESIGN, re.M).group(1)
+    level = r"  ([\w-]+):\n    fontFamily: .+\n    fontSize: (\d+px)\n    fontWeight: (\d+)\n    lineHeight: ([\d.]+)\n"
+    design = {name: (weight, size, line) for name, size, weight, line in re.findall(level, block)}
+    css = {n: rest for n, *rest in re.findall(r"^  --text-([\w-]+): (\d+) (\d+px)/([\d.]+) var", TOKENS, re.M)}
+    assert len(design) > 5
+    assert design == {name: tuple(rest) for name, rest in css.items()}
+
+
+def test_design_and_css_have_the_same_fixed_sizes():
+    sizes = re.findall(r"^\| `(--[\w-]+)` \| (\d+px) \|", DESIGN, re.M)
+    assert len(sizes) > 3
+    assert [pair for pair in sizes if not re.search(rf"^  {pair[0]}: {pair[1]};", TOKENS, re.M)] == []
+
+
 def test_components_use_only_tokens_and_no_left_or_right():
     # Risk: a literal colour ignores the dark theme, a physical side breaks Hebrew, a misspelt token gives nothing.
     rules = re.sub(r"/\*.*?\*/", "", COMPONENTS, flags=re.S)
-    assert not re.findall(r"#[0-9a-fA-F]{3,8}\b", rules)
+    assert not re.findall(r"#[0-9a-fA-F]{3,8}\b|\b(?:rgb|hsl|oklch)a?\(", rules)
+    assert not re.findall(r"font(?:-size)?: [^;]*\d(?:px|rem|em)", rules)
     assert not re.findall(r"(?:margin|padding|border)-(?:left|right)|text-align: (?:left|right)", rules)
     used = set(re.findall(r"var\((--[\w-]+)", rules))
     assert used - set(re.findall(r"^\s*(--[\w-]+):", TOKENS, re.M)) == set()
@@ -79,4 +95,4 @@ def test_classes_named_in_the_design_exist():
         n for row in re.findall(r"^\| [^|]+ \| ([^|]*`[^|]*) \|", table, re.M) for n in re.findall(r"`([\w-]+)`", row)
     }
     assert len(named) > 10
-    assert {name for name in named if not re.search(rf"\.{name}\b", COMPONENTS)} == set()
+    assert {name for name in named if not re.search(rf"^\.{name}(?: \{{|,$)", COMPONENTS, re.M)} == set()

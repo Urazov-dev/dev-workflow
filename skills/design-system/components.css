@@ -1,6 +1,6 @@
 /*
   Components of the neutral style as plain CSS classes, for any framework or none. Layer: components.
-  Main classes: btn, input, field, segmented, badge, card, stats, table, alert, dialog, empty, skeleton, app, topbar.
+  Main classes: btn, input, field, segmented, badge, card, stats, table, month, alert, dialog, empty, skeleton, app, topbar.
   Depends on: tokens.css, loaded first. Breaks easily: only logical properties (inline-start, not left), or the
   right-to-left layout breaks; no colour literals here, only tokens.
 */
@@ -11,7 +11,7 @@
 }
 body {
   margin: 0;
-  font: 400 15px/1.5 var(--font-sans);
+  font: var(--text-body);
   color: var(--color-text);
   background: var(--color-surface);
 }
@@ -22,19 +22,13 @@ p {
   margin: 0;
 }
 h1 {
-  font-size: 26px;
-  line-height: 1.25;
-  font-weight: 600;
+  font: var(--text-h1);
 }
 h2 {
-  font-size: 20px;
-  line-height: 1.3;
-  font-weight: 600;
+  font: var(--text-h2);
 }
 h3 {
-  font-size: 17px;
-  line-height: 1.35;
-  font-weight: 600;
+  font: var(--text-h3);
 }
 a {
   color: var(--color-accent);
@@ -63,7 +57,8 @@ a {
   border-radius: var(--radius-md);
   background: var(--color-surface);
   color: var(--color-text);
-  font: 500 15px/1 var(--font-sans);
+  font: var(--text-body);
+  font-weight: 500;
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
@@ -96,7 +91,7 @@ a {
 .btn-sm {
   min-height: var(--control-height-sm);
   padding: 0 var(--space-3);
-  font-size: 14px;
+  font: var(--text-label);
 }
 .btn:disabled {
   border-color: var(--color-line);
@@ -109,29 +104,30 @@ a {
 .field {
   display: grid;
   align-content: start;
-  gap: 6px;
+  gap: var(--space-1);
 }
 .field > label {
-  font-size: 14px;
-  font-weight: 500;
+  font: var(--text-label);
 }
 .field > .hint {
-  font-size: 14px;
+  font: var(--text-label);
+  font-weight: 400;
   color: var(--color-text-muted);
 }
 .field > .error {
-  font-size: 14px;
+  font: var(--text-label);
+  font-weight: 400;
   color: var(--color-danger);
 }
 .input {
   width: 100%;
   min-height: var(--control-height);
-  padding: 6px var(--space-3);
+  padding: var(--space-1) var(--space-3);
   border: 1px solid var(--color-line-control);
   border-radius: var(--radius-md);
   background: var(--color-surface);
   color: inherit;
-  font: inherit;
+  font: var(--text-field);
 }
 .input::placeholder {
   color: var(--color-text-muted);
@@ -144,28 +140,36 @@ a {
 .input[aria-invalid="true"] {
   border-color: var(--color-danger);
 }
-@media (pointer: coarse) {
-  .input {
-    font-size: 16px; /* iOS zooms into smaller fields */
-  }
+.input:disabled {
+  border-color: var(--color-line);
+  background: var(--color-surface-muted);
+  color: var(--color-text-muted);
+  cursor: not-allowed;
 }
 
 /* A choice between two to four views. */
 .segmented {
   display: inline-flex;
-  padding: 3px;
+  padding: 2px;
   border-radius: var(--radius-md);
   background: var(--color-surface-muted);
 }
 .segmented > button {
-  min-height: calc(var(--control-height) - 6px);
+  min-height: var(--control-height-sm);
   padding: 0 var(--space-3);
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--color-text-muted);
-  font: 500 14px/1 var(--font-sans);
+  font: var(--text-label);
   cursor: pointer;
+}
+.segmented > button:hover {
+  color: var(--color-text);
+}
+.segmented > button:disabled {
+  color: var(--color-text-muted);
+  cursor: not-allowed;
 }
 .segmented > button[aria-pressed="true"] {
   border-color: var(--color-line-control);
@@ -175,11 +179,12 @@ a {
 
 .badge {
   display: inline-block;
-  padding: 2px 9px;
+  padding: 2px var(--space-2);
   border-radius: var(--radius-sm);
   background: var(--color-surface-muted);
   color: var(--color-text-muted);
-  font-size: 14px;
+  font: var(--text-label);
+  font-weight: 400;
   white-space: nowrap;
 }
 .badge-info {
@@ -223,14 +228,13 @@ a {
   background: var(--color-surface);
 }
 .stats dt {
-  font-size: 14px;
+  font: var(--text-label);
+  font-weight: 400;
   color: var(--color-text-muted);
 }
 .stats dd {
   margin: 2px 0 0;
-  font-size: 25px;
-  line-height: 1.25;
-  font-weight: 600;
+  font: var(--text-figure);
 }
 
 .table-wrap {
@@ -243,18 +247,17 @@ a {
   border-collapse: collapse;
 }
 .table th {
-  height: 38px;
-  padding: 0 14px;
+  height: var(--control-height);
+  padding: 0 var(--space-4);
   background: var(--color-surface-muted);
   color: var(--color-text-muted);
-  font-size: 14px;
-  font-weight: 500;
+  font: var(--text-label);
   text-align: start;
   white-space: nowrap;
 }
 .table td {
   height: var(--row-height);
-  padding: var(--space-2) 14px;
+  padding: var(--space-2) var(--space-4);
   border-top: 1px solid var(--color-line);
 }
 .table tr[aria-selected="true"] td {
@@ -262,6 +265,63 @@ a {
 }
 .table .end {
   text-align: end;
+}
+.table .name {
+  font-weight: 500;
+}
+
+/* A month or some weeks of it, for a wide screen: an element `month` with 7 heads and then the days. */
+.month {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 1px;
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: var(--color-line);
+}
+.month-head {
+  padding: var(--space-2);
+  background: var(--color-surface-muted);
+  color: var(--color-text-muted);
+  font: var(--text-label);
+}
+.month-day {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  min-height: 104px;
+  padding: var(--space-2);
+  background: var(--color-surface);
+}
+.month-day > time {
+  font: var(--text-label);
+}
+.month-day.past > time {
+  color: var(--color-text-muted);
+}
+.month-day[aria-current="date"] > time {
+  color: var(--color-accent);
+  font-weight: 600;
+}
+.month-event {
+  overflow: hidden;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+  font: var(--text-label);
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.month-event.closed {
+  background: var(--color-surface-muted);
+  color: var(--color-text-muted);
+}
+.month-more {
+  color: var(--color-text-muted);
+  font: var(--text-label);
 }
 
 .alert {
@@ -286,7 +346,7 @@ a {
   box-shadow: var(--shadow-overlay);
 }
 .dialog::backdrop {
-  background: rgb(0 0 0 / 0.45);
+  background: var(--color-scrim);
 }
 
 .empty {
@@ -310,20 +370,20 @@ a {
   min-height: 100vh;
 }
 .side {
-  padding: var(--space-5) 14px;
+  padding: var(--space-5) var(--space-3);
   border-inline-end: 1px solid var(--color-line);
   background: var(--color-surface-muted);
 }
 .side strong {
   display: block;
-  padding: 0 10px var(--space-4);
-  font-size: 17px;
+  padding: 0 var(--space-3) var(--space-4);
+  font: var(--text-h3);
 }
 .side a {
   display: flex;
   align-items: center;
   min-height: var(--control-height);
-  padding: 0 10px;
+  padding: 0 var(--space-3);
   border-radius: var(--radius-sm);
   color: var(--color-text-soft);
   text-decoration: none;
@@ -338,9 +398,11 @@ a {
 }
 .main {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: var(--space-5);
   width: 100%;
+  min-width: 0;
   max-width: var(--page-width);
   padding: var(--space-5) var(--space-6);
 }
@@ -358,7 +420,7 @@ a {
 .only-narrow {
   display: none;
 }
-@media (max-width: 760px) {
+@media (width < 760px) {
   .app {
     display: block;
   }
