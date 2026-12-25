@@ -17,12 +17,14 @@ test and review agents, project-context rules and documentation checks.
 | Context backup | `scripts/backup_context.py` | Copies `PROJECT_CONTEXT.md` into a private contexts repo (`<repo>/<project>/PROJECT_CONTEXT.md`), commits and pushes; `--restore` brings it back. |
 | Quote check | `scripts/verify_quotes.py` | Every `Quote: <path> \| <line>` in a review must match the file verbatim; JSON output. |
 | Hooks | `hooks/hooks.json` | Name the scripts folder in the session and subagent context, and the agents' models in the session; block a `git commit` whose changed `.md` files have stale references; rebuild the index after Claude edits a `.md` that has INDEX markers. |
+| Subagent guard | `hooks/guard_hook.py` | Refuses calls of subagents that touch keys, private data, live services or folders that are not theirs. Off until you write its policy file, see below. |
 
 The agents read project facts (how to run tests, live services to avoid, review focus)
 from the "Agent notes" section of the project's `PROJECT_CONTEXT.md`.
 
 ## Changes
 
+- 0.11.0: a guard for subagents (`~/.claude/dev-workflow-guard.json`): protected files and ports, no merge / deploy / publish / force-push / stopping of programs, writing only in the project and in a folder of the agent's own, scripts run only from there, key files hidden from programs, a log of refusals. The main session is never checked.
 - 0.10.1: the Python coverage command of the lost-test check has a PowerShell form next to the bash one.
 - 0.10.0: `prune-tests` checks for lost tests with a branch-coverage diff (before and after the cleanup) plus a few hand mutations on error, data-loss and security paths, instead of `mutmut`, which does not run on Windows and is slow. Mutation tools (Stryker, `cargo-mutants`, `cosmic-ray`) run only on request.
 - 0.9.0: CI only for public repos (free hosted runners); a private repo gets no GitHub Actions CI, runs tests and lint locally before merge, and notes this in its context "Agent notes".
@@ -51,6 +53,42 @@ From a local clone: `claude plugin marketplace add <path-to-clone>`.
 After install the agents are `dev-workflow:test-writer` and `dev-workflow:code-reviewer`.
 Run `/dev-workflow:setup` once to choose their models (without it they run on Haiku); the choice applies to every project.
 Hooks run `python`, so Python 3.10+ must be on `PATH`.
+
+## Guard for subagents
+
+A subagent shares the disk, the ports and the temporary folder with the main session. The guard is a `PreToolUse` hook
+that checks its calls of Bash, PowerShell, Monitor, Read, Grep, Glob, Write, Edit, MultiEdit and NotebookEdit. It works in the projects named in
+`~/.claude/dev-workflow-guard.json`; without this file it does nothing:
+
+```json
+{
+  "projects": {"C:/Projects/app": {}, "C:/Projects/site": {"ports": [3000]}},
+  "protected": ["app.env", "D:/Data"],
+  "ports": [8080],
+  "commands": ["app_service\\.ps1\\W+(start|stop|restart)"],
+  "no_env_files": ["APP_ENV_FILE"]
+}
+```
+
+- `protected`: a file name (protected everywhere) or a path; no reading, no writing. A name covers its copies
+  (`app.env.bak`), but not `app.env.example`, `.sample`, `.template`, `.dist`.
+- `ports`: live services on this machine. `commands`: regular expressions of commands only the main session runs.
+- `no_env_files`: variables that name a file with keys; for programs of a subagent they point at a missing file.
+- A project may add to each list. A worktree counts as its project.
+- Always refused: `gh pr merge`, changes of releases and settings on GitHub, pushes to `main` or with `--force` (`--force-with-lease`
+  on your own branch is allowed),
+  `git reset --hard` and `git clean` in the main folder (in a worktree they are allowed), deploying and publishing, stopping programs and services, scheduled tasks.
+- Writing and deleting: only in the working tree of the project and in the agent's own folder
+  (`<scratchpad>/agents/<agent id>`, named to the agent when it starts). Scripts run only from there, and a script in the
+  own folder is read before it runs. Without a scratchpad the own folder lies in the temporary folder of the system. A
+  target the guard cannot know (`"$OUT/a.txt"`) is refused only when something is deleted.
+- Refusals are written to `~/.claude/dev-workflow-guard.log` (time, agent, tool, reason; not the command).
+- An error of the guard or a broken policy file refuses the calls of subagents, never those of the main session.
+
+It protects against mistakes, not against malice: it reads the text of a command, and a program can build a path that no
+rule sees. Tools of MCP servers and WebFetch are not checked, and
+a search through a whole folder (`grep -r`) may read a protected file in it. When the hook cannot start (no `python` on
+`PATH`) or runs out of time, Claude Code lets the call through. For real isolation run agents under another account or in a container.
 
 ## Doc tools by hand
 
