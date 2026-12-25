@@ -538,6 +538,7 @@ def test_a_relative_path_into_a_protected_folder_is_refused(world):
         ("PowerShell", "[Environment]::SetEnvironmentVariable('X','app.env')"),
         # taking the hiding assignment away lets a program find its own key file
         ("Bash", "unset APP_ENV_FILE; python t.py"),
+        ("Bash", "builtin unset APP_ENV_FILE; python t.py"),
         ("Bash", "unset -v OTHER APP_ENV_FILE && python t.py"),
         ("Bash", "export -n APP_ENV_FILE; python t.py"),
         ("Bash", "APP_ENV_FILE= python t.py"),

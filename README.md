@@ -95,7 +95,7 @@ that checks its calls of Bash, PowerShell, Monitor, Read, Grep, Glob, Write, Edi
 It protects against mistakes, not against malice: it reads the text of a command, and a program can build a path that no
 rule sees. A value taken from a variable the command does not set is not known and is not checked; neither is a relative
 path with blanks in a plain assignment (`X='My Files/app.env'`), or a variable removed through
-`[Environment]::SetEnvironmentVariable`. Tools of MCP servers and WebFetch are not checked, and
+`[Environment]::SetEnvironmentVariable`, `eval` or `env -S`. Tools of MCP servers and WebFetch are not checked, and
 a search through a whole folder (`grep -r`) may read a protected file in it. When the hook cannot start (no `python` on
 `PATH`) or runs out of time, Claude Code lets the call through. For real isolation run agents under another account or in a container.
 

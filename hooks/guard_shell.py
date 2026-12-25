@@ -18,7 +18,8 @@ _HEREDOC = re.compile(r"<<(-?)\s*(['\"]?)([A-Za-z_]\w*)\2")
 _ASSIGN = re.compile(r"([A-Za-z_]\w*)=(.*)", re.DOTALL)
 _PS_FIRST = re.compile(r"\$(?:env:)?(\w+)(?:=(.*))?", re.IGNORECASE | re.DOTALL)  # `$x` or `$x=value`
 _VARIABLE = re.compile(r"\$(?:\{(?:env:)?(\w+)\}|(?:env:)?(\w+))", re.IGNORECASE)
-_KEYWORDS = {"do", "then", "else", "elif", "if", "while", "until", "!", "{", "}", "time", "exec", "command", "&"}
+_KEYWORDS = {"do", "then", "else", "elif", "if", "while", "until", "!", "{", "}", "&"}
+_KEYWORDS |= {"time", "exec", "command", "builtin"}
 _WRAPPERS = {"timeout", "nohup", "env", "sudo", "nice", "xargs", "npx", "stdbuf", "winpty"}
 
 
