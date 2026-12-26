@@ -2,6 +2,7 @@
 PostToolUse hook (Edit / Write / MultiEdit) of the dev-workflow plugin: after Claude edits a Markdown
 file that already has an <!-- INDEX:START --> block, rebuilds its line index with scripts/update_manual_index.py.
 Files without the markers are left alone, so the hook never adds an index nobody asked for.
+Layer: entry point (hook); the index rules are in scripts/manual_index.py.
 Reads the hook JSON from stdin (tool_input.file_path). Never blocks the tool call: errors go to stderr, exit 0.
 """
 
@@ -26,15 +27,16 @@ def _load():
 
 def target(payload):
     """The edited .md path that carries an index block, or None."""
-    _load()
+    from manual_index import START, markers, split_lines
+
     path = (payload.get("tool_input") or {}).get("file_path") or ""
     if not path.lower().endswith(".md"):
         return None
     p = Path(path)
     if not p.is_file():
         return None
-    lines = update_manual_index.split_lines(p.read_text(encoding="utf-8-sig", errors="replace"))
-    return p if update_manual_index.markers(lines, update_manual_index.START) else None
+    lines = split_lines(p.read_text(encoding="utf-8-sig", errors="replace"))
+    return p if markers(lines, START) else None
 
 
 def main(stdin=None):
