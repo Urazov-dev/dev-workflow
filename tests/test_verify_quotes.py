@@ -5,7 +5,7 @@ import os
 
 import pytest
 
-import verify_quotes
+import review_quotes
 from helpers import SCRIPTS, run, write
 
 
@@ -22,7 +22,7 @@ def qrepo(tmp_path):
 
 
 def check(tmp_path, qrepo, text):
-    return verify_quotes.check(write(tmp_path / "REVIEW.md", text), qrepo)
+    return review_quotes.check(text, qrepo)
 
 
 def test_quote_found_is_ok(tmp_path, qrepo):
@@ -135,7 +135,7 @@ def test_same_quote_twice_counts_twice(tmp_path, qrepo):
 
 def test_crlf_review_file(tmp_path, qrepo):
     rev = write(tmp_path / "REVIEW.md", "1. [minor] x\n   Quote: sub/b.py | y = 2\n", newline="\r\n")
-    assert verify_quotes.check(rev, qrepo)["ok"] is True
+    assert review_quotes.check(rev.read_text(encoding="utf-8"), qrepo)["ok"] is True
 
 
 def test_two_digit_finding_number(tmp_path, qrepo):

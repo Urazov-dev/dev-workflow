@@ -6,11 +6,12 @@ import os
 
 import pytest
 
-import check_doc_refs
+import doc_ref_check
+import manual_index
 import update_manual_index
 from helpers import ROOT, SCRIPTS, git_repo, run, write
 
-START, END = update_manual_index.START, update_manual_index.END
+START, END = manual_index.START, manual_index.END
 BASE_FILES = {
     "app/worker.py": "def run_job():\n    pass\nclass ModelManager:\n    pass\nMAX_RETRY = 3\n",
     "app/jobs/worker.py": "STATE = 'jobs_state.json'\n",
@@ -25,7 +26,7 @@ def repo(tmp_path):
 
 def missing(root, text, newline="\n"):
     write(root / "DOC.md", text, newline=newline)
-    return check_doc_refs.check(["DOC.md"], root)
+    return doc_ref_check.check(["DOC.md"], root)
 
 
 def refs(res):
@@ -86,7 +87,7 @@ def test_runtime_file_named_in_code(tmp_path, code, ref, ok):
 def test_file_name_in_code_matches_whole_name_only(tmp_path):
     write(tmp_path / "code.py", 'OUT = "tax.py"\nERR = "_errors.txt"\n')
     write(tmp_path / "doc.md", "`x.py` and `_errors.txt`\n")
-    assert refs(check_doc_refs.check(["doc.md"], tmp_path)) == ["x.py"]
+    assert refs(doc_ref_check.check(["doc.md"], tmp_path)) == ["x.py"]
 
 
 @pytest.mark.parametrize(
@@ -168,7 +169,7 @@ def test_same_missing_name_on_two_lines_reported_twice(repo):
 
 
 def test_missing_doc_argument_must_not_pass(repo):
-    assert check_doc_refs.check(["NOPE.md"], repo)["ok"] is False
+    assert doc_ref_check.check(["NOPE.md"], repo)["ok"] is False
 
 
 def test_non_git_folder_falls_back_to_disk(tmp_path):
@@ -182,7 +183,7 @@ def test_non_git_folder_falls_back_to_disk(tmp_path):
 def test_non_utf8_doc_still_gives_result(tmp_path):
     root = git_repo(tmp_path / "repo")
     (root / "L.md").write_bytes("`ghost_name_x` \xe9".encode("latin-1"))
-    assert refs(check_doc_refs.check(["L.md"], root)) == ["ghost_name_x"]
+    assert refs(doc_ref_check.check(["L.md"], root)) == ["ghost_name_x"]
 
 
 # --- the generated index block is skipped -------------------------------------
@@ -261,7 +262,7 @@ def test_plugin_docs_have_no_stale_references():
 def test_relative_ref_resolved_from_doc_folder(tmp_path, doc, span, expected):
     root = git_repo(tmp_path / "repo", {**BASE_FILES, "docs/guide.md": "# guide\n"})
     write(root / doc, f"Ref: `{span}`\n")
-    res = check_doc_refs.check([doc], root)
+    res = doc_ref_check.check([doc], root)
     assert refs(res) == expected
     assert res["ok"] is (not expected)
     if span == "../../x.py":
@@ -289,7 +290,7 @@ def test_disk_check_matches_letter_case(tmp_path, doc, span, ok):
     root = git_repo(tmp_path / "repo", {**BASE_FILES, "docs/guide.md": "# guide\n"})
     write(root / "notes" / "draft.md", "untracked draft\n")  # on disk only, never git-added
     write(root / doc, f"Ref: `{span}`\n")
-    res = check_doc_refs.check([doc], root)
+    res = doc_ref_check.check([doc], root)
     assert refs(res) == ([] if ok else [span])
     assert res["ok"] is ok
 

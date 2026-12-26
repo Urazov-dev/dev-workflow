@@ -7,11 +7,12 @@ import os
 
 import pytest
 
+import manual_index
 import reindex_hook
 import update_manual_index
 from helpers import HOOKS, ROOT, run, write
 
-START, END = update_manual_index.START, update_manual_index.END
+START, END = manual_index.START, manual_index.END
 DOC = "# T\n\n## A\n> about a\ntext\n\n## B\n> about b\n"
 
 

@@ -5,10 +5,11 @@ import os
 
 import pytest
 
+import manual_index
 import update_manual_index
 from helpers import SCRIPTS, assert_ranges_point_at_headings, rows_of, run, write
 
-START, END = update_manual_index.START, update_manual_index.END
+START, END = manual_index.START, manual_index.END
 BASE_DOC = "# Title\n\nintro text\n\n## Alpha\n> Alpha summary\nbody a\n\n## Beta\nbody b\n> Beta summary\n"
 
 
@@ -90,7 +91,7 @@ def test_old_russian_block_is_replaced_not_duplicated(tmp_path):
 def test_old_one_line_header_is_upgraded(tmp_path, newline):
     """v0.2.1 wrote `python update_manual_index.py <name>`, which failed in repos without the script."""
     p = build(tmp_path, BASE_DOC, newline=newline)
-    new = [h.format(name="MANUAL.md", cmd_name="MANUAL.md") for h in update_manual_index.HEADER]
+    new = [h.format(name="MANUAL.md", cmd_name="MANUAL.md") for h in manual_index.HEADER]
     old_line = "Rebuild the index with `python update_manual_index.py MANUAL.md` after edits."
     raw = p.read_bytes().decode("utf-8")
     p.write_bytes(raw.replace(newline.join(new[6:8]), old_line, 1).encode("utf-8"))

@@ -13,10 +13,10 @@ test and review agents, project-context rules and documentation checks.
 | Skill `setup` | `skills/setup/SKILL.md` | `/dev-workflow:setup`: picks the model of each service agent once per machine (`~/.claude/dev-workflow.json`). |
 | Skill `prune-tests` | `skills/prune-tests/SKILL.md` | `/dev-workflow:prune-tests`: one-off cleanup of a project's tests down to the test budget, as its own PR. |
 | Skill `design-system` | `skills/design-system/SKILL.md` | One look for new projects: `DESIGN.md` (rules and values), `tokens.css`, `components.css` and `example.html`. Light and dark; English, Russian, Hebrew. |
-| Index builder | `scripts/update_manual_index.py` | Line index of `## ` sections at the top of a long `.md` file. |
-| Stale-reference check | `scripts/check_doc_refs.py` | Names in backticks that no longer exist in the repo; JSON output. |
+| Index builder | `scripts/update_manual_index.py` (rules: `manual_index.py`) | Line index of `## ` sections at the top of a long `.md` file. |
+| Stale-reference check | `scripts/check_doc_refs.py` (`doc_ref_check.py`, `doc_refs.py`, `repo_files.py`) | Names in backticks that no longer exist in the repo; JSON output. |
 | Context backup | `scripts/backup_context.py` | Copies `PROJECT_CONTEXT.md` into a private contexts repo (`<repo>/<project>/PROJECT_CONTEXT.md`), commits and pushes; `--restore` brings it back. |
-| Quote check | `scripts/verify_quotes.py` | Every `Quote: <path> \| <line>` in a review must match the file verbatim; JSON output. |
+| Quote check | `scripts/verify_quotes.py` (rules: `review_quotes.py`) | Every `Quote: <path> \| <line>` in a review must match the file verbatim; JSON output. |
 | Hooks | `hooks/hooks.json` | Name the scripts folder in the session and subagent context, and the agents' models in the session; block a `git commit` whose changed `.md` files have stale references; rebuild the index after Claude edits a `.md` that has INDEX markers. |
 | Subagent guard | `hooks/guard_hook.py` | Refuses calls of subagents that touch keys, private data, live services or folders that are not theirs. Off until you write its policy file, see below. |
 

@@ -1,10 +1,10 @@
 """
 PreToolUse hook (Bash) of the dev-workflow plugin: before Claude runs `git commit`, checks the Markdown files
 that commit will include (staged, staged by `git add` in the same command, or tracked with `commit -a`)
-with scripts/check_doc_refs.py and blocks the commit (exit 2, reason on stderr) if they name files or
+with scripts/doc_ref_check.py and blocks the commit (exit 2, reason on stderr) if they name files or
 identifiers that no longer exist.
 Layer: entry point (hook) plus its git adapter (`git status`, `rev-parse`); which docs a command commits is decided
-in commit_scope.py, what counts as stale in check_doc_refs.py.
+in commit_scope.py, what counts as stale in doc_refs.py.
 Exports: is_commit (from commit_scope), changed_docs(root), commit_docs(command, root, cwd), main(stdin).
 Reads the hook JSON (tool_input.command, cwd).
 Breaks easily: must never block for its own errors (exit 0); `git add ... && git commit` is checked before the add
@@ -75,9 +75,9 @@ def main(stdin=None):
         docs = commit_docs(command, root, cwd)
         if not docs:
             return 0
-        import check_doc_refs
+        import doc_ref_check
 
-        res = check_doc_refs.check(docs, root)
+        res = doc_ref_check.check(docs, root)
         if not res["missing"]:  # only stale references block; an unreadable doc is not this hook's business
             return 0
         lines = [f"  {m['doc']}:{m['line']}: `{m['ref']}` ({m['kind']})" for m in res["missing"]]

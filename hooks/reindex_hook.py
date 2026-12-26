@@ -26,15 +26,16 @@ def _load():
 
 def target(payload):
     """The edited .md path that carries an index block, or None."""
-    _load()
+    from manual_index import START, markers, split_lines
+
     path = (payload.get("tool_input") or {}).get("file_path") or ""
     if not path.lower().endswith(".md"):
         return None
     p = Path(path)
     if not p.is_file():
         return None
-    lines = update_manual_index.split_lines(p.read_text(encoding="utf-8-sig", errors="replace"))
-    return p if update_manual_index.markers(lines, update_manual_index.START) else None
+    lines = split_lines(p.read_text(encoding="utf-8-sig", errors="replace"))
+    return p if markers(lines, START) else None
 
 
 def main(stdin=None):
