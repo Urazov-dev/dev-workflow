@@ -1,7 +1,7 @@
 """
 The line index at the top of a Markdown doc: one row per "## ..." section with its lines and its short summary (the
 section's first line that starts with "> "). Layer: domain (pure, text in and text out).
-Exports: rebuild(raw, name) -> (text, sections, lines), START, END, HEADER, sections, split_lines, markers.
+Exports: rebuild(raw, name, place) -> (text, sections, lines), START, END, HEADER, sections, split_lines, markers.
 Breaks easily: line endings and a BOM are kept as they are; markers and headings inside code fences are examples.
 """
 
@@ -74,15 +74,17 @@ def markers(lines, marker):
     return res
 
 
-def rebuild(raw, name):
-    """(new text, sections, lines) of a doc; ValueError when its markers are broken. `name` is shown in the block."""
+def rebuild(raw, name, place=None):
+    """(new text, sections, lines) of a doc; ValueError when its markers are broken.
+    `name` is shown in the block, `place` (the path) in the errors."""
+    place = place or name
     bom = BOM if raw.startswith(BOM) else ""
     newline = "\r\n" if "\r\n" in raw else "\n"
     lines = split_lines(raw[len(bom) :])
     starts, ends = markers(lines, START), markers(lines, END)
     if starts or ends:
         if len(starts) != 1 or len(ends) != 1 or ends[0] < starts[0]:
-            raise ValueError(f"{name}: expected one {START} followed by one {END}; file left unchanged")
+            raise ValueError(f"{place}: expected one {START} followed by one {END}; file left unchanged")
         a, b = starts[0], ends[0]
         lines = lines[:a] + lines[b + 1 :]
         insert_at = a
@@ -111,5 +113,5 @@ def rebuild(raw, name):
         start = int(row.split("|")[1].split("–")[0])
         line = out[start - 1]
         if not (line.startswith("## ") and line[3:].strip() == title):
-            raise ValueError(f"{name}: index row {row!r} points at {line!r}; file left unchanged")
+            raise ValueError(f"{place}: index row {row!r} points at {line!r}; file left unchanged")
     return bom + newline.join(out) + newline, len(secs), len(out)

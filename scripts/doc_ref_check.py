@@ -1,6 +1,7 @@
 """
 Finds stale references in docs: names in backticks (doc_refs.py) that no longer exist in the repo (repo_files.py).
-Layer: service. Exports: check(docs, root) -> {ok, checked, missing}, printed by check_doc_refs.py and read by
+Layer: service that also reads the docs and .docrefs-ignore itself.
+Exports: check(docs, root) -> {ok, checked, missing}, printed by check_doc_refs.py and read by
 hooks/commit_docrefs_hook.py.
 Files pass when tracked, present on disk or named in the code (runtime files: a bare name by name, a path with folders
 written whole or built from quoted parts). `./x` and `../x` are resolved from the doc's folder and must name that exact

@@ -2,6 +2,7 @@
 PostToolUse hook (Edit / Write / MultiEdit) of the dev-workflow plugin: after Claude edits a Markdown
 file that already has an <!-- INDEX:START --> block, rebuilds its line index with scripts/update_manual_index.py.
 Files without the markers are left alone, so the hook never adds an index nobody asked for.
+Layer: entry point (hook); the index rules are in scripts/manual_index.py.
 Reads the hook JSON from stdin (tool_input.file_path). Never blocks the tool call: errors go to stderr, exit 0.
 """
 

@@ -1,5 +1,6 @@
 """
-Finds stale references in Markdown docs, see doc_ref_check.py. Layer: entry point (command line).
+Finds names in the backticks of Markdown docs that no longer exist in the repo.
+Layer: entry point (command line); what counts is in doc_ref_check.py.
 Output is JSON ({ok, checked, missing}); exit code 1 if something is missing.
 Run: python check_doc_refs.py [doc.md ...] [--root <repo>]   (default: MANUAL.md README.md PROJECT_CONTEXT.md)
 """

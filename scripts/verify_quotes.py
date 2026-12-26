@@ -1,5 +1,6 @@
 """
-Checks that every finding in a review cites real code, see review_quotes.py. Layer: entry point (command line).
+Checks that every finding in a review cites real code.
+Layer: entry point (command line); the comparison is in review_quotes.py.
 Output is always JSON ({ok, checked, failed, unquoted}); on a miss it adds a hint (the closest line in the file)
 so the reviewer can fix the quote or drop the finding. Exit code 1 if anything failed.
 Run: python verify_quotes.py [REVIEW.md] [--root <repo>]

@@ -1,5 +1,5 @@
-"""Tests for scripts/check_doc_refs.py: what counts as a reference, where it is looked up, what is skipped
-(fences, docrefs:off, .docrefs-ignore, the generated index block) and the CLI contract."""
+"""Tests for scripts/check_doc_refs.py and doc_ref_check.py: what counts as a reference, where it is looked up,
+what is skipped (fences, docrefs:off, .docrefs-ignore, the generated index block) and the CLI contract."""
 
 import json
 import os
