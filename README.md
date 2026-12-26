@@ -18,6 +18,7 @@ test and review agents, project-context rules and documentation checks.
 | Context backup | `scripts/backup_context.py` | Copies `PROJECT_CONTEXT.md` into a private contexts repo (`<repo>/<project>/PROJECT_CONTEXT.md`), commits and pushes; `--restore` brings it back. |
 | Quote check | `scripts/verify_quotes.py` (rules: `review_quotes.py`) | Every `Quote: <path> \| <line>` in a review must match the file verbatim; JSON output. |
 | Hooks | `hooks/hooks.json` | Name the scripts folder in the session and subagent context, and the agents' models in the session; block a `git commit` whose changed `.md` files have stale references; rebuild the index after Claude edits a `.md` that has INDEX markers. |
+| Look at the neighbours | `hooks/neighbour_hook.py` | Tells the main session when other repositories changed while a subagent worked. Uses the policy file of the guard. |
 | Subagent guard | `hooks/guard_hook.py` | Refuses calls of subagents that touch keys, private data, live services or folders that are not theirs. Off until you write its policy file, see below. |
 
 The agents read project facts (how to run tests, live services to avoid, review focus)
@@ -25,6 +26,7 @@ from the "Agent notes" section of the project's `PROJECT_CONTEXT.md`.
 
 ## Changes
 
+- 0.13.0: after a subagent has worked, the main session is told which other repositories changed meanwhile (`watch` in the policy file of the guard). It informs only; nothing new is refused.
 - 0.12.0: skill `design-system`: a neutral, dense style for services, tables and calendars in the open DESIGN.md format, with the values and components as plain CSS, light and dark themes, right-to-left layout, a month view and an example page. New projects copy it; a project with a `DESIGN.md` of its own keeps it.
 - 0.11.2: the guard refuses a plain assignment of a key file (not only `export`) and taking away the variables that hide the key files; `python3` gets them hidden as `python` does.
 - 0.11.1: the guard tells a subagent the assignments that hide key files, so that auto mode does not refuse a command because a hook changed it. A command without them still gets them added.
@@ -70,7 +72,8 @@ that checks its calls of Bash, PowerShell, Monitor, Read, Grep, Glob, Write, Edi
   "protected": ["app.env", "D:/Data"],
   "ports": [8080],
   "commands": ["app_service\\.ps1\\W+(start|stop|restart)"],
-  "no_env_files": ["APP_ENV_FILE"]
+  "no_env_files": ["APP_ENV_FILE"],
+  "watch": ["C:/Projects"]
 }
 ```
 
@@ -83,6 +86,11 @@ that checks its calls of Bash, PowerShell, Monitor, Read, Grep, Glob, Write, Edi
   (`unset`, `env -u`, `env -i`, `export -n`, an empty value, `Remove-Item env:NAME`, `$env:NAME=$null`).
 - A plain assignment (`X=app.env python t.py`, `$env:X='app.env'`) is checked for protected files as `export` is; a
   value with blanks counts only when it starts like a path, so that a message kept in a variable stays allowed.
+- `watch`: repositories, or folders of repositories, that are looked at before and after a subagent works (without it: the
+  other `projects`). It forbids nothing: when a commit, a changed or new file, or a key file named in `protected` differs, the main
+  session is told with its next message or when the agent returns. Only names, sizes and times are compared. It cannot tell who
+  made the change, and files that git ignores are not seen (except those key files in the main folder of a repository). A look
+  ends after 4 seconds; a repository that was not read by then is left out.
 - A project may add to each list. A worktree counts as its project.
 - Always refused: `gh pr merge`, changes of releases and settings on GitHub, pushes to `main` or with `--force` (`--force-with-lease`
   on your own branch is allowed),
