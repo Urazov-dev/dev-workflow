@@ -1,6 +1,5 @@
-"""Tests for scripts/backup_rules.py: which remote paths are local, which gh visibility is private, and the owner
-match on one shared id. The refusal texts and the push skip are covered through the command in
-test_backup_context.py."""
+"""Tests for scripts/backup_rules.py: which remote paths are local and which gh visibility is private. The owner
+rule, the refusal texts and the push skip are covered through the command in test_backup_context.py."""
 
 import pytest
 
@@ -28,8 +27,3 @@ def test_only_unmistakably_local_remotes_skip_the_privacy_check(url, local):
 @pytest.mark.parametrize("visibility, private", [("PRIVATE\n", True), ("PUBLIC\n", False), ("INTERNAL", False)])
 def test_only_a_private_visibility_is_private(visibility, private):
     assert rules.is_private_visibility(visibility) is private
-
-
-def test_project_that_gets_an_origin_later_still_owns_its_backup():
-    mine = ["/work/app", "https://example.invalid/app.git"]
-    assert rules.owner_conflict("backups/app", "/work/app\n", mine) is None

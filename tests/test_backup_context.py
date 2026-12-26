@@ -291,6 +291,13 @@ def test_second_forced_restore_keeps_both_backups_of_local_edits(tmp_path):
     assert (env.project / (NAME + ".bak1")).read_bytes() == b"# edit 2\n"
 
 
+def test_project_that_gets_an_origin_later_still_owns_its_backup(tmp_path):
+    env = make_env(tmp_path)
+    bc.backup(env.project, env.to)
+    git("remote", "add", "origin", "https://example.invalid/app.git", cwd=env.project)
+    assert bc.backup(env.project, env.to)["ok"] is True
+
+
 def test_drive_root_project_is_refused(tmp_path, capsys):
     root = Path(tmp_path.anchor)
     assert bc.main(["--project", str(root), "--to", str(tmp_path)]) == 1
