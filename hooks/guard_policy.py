@@ -5,7 +5,8 @@ Layer: config, plus the adapter that finds the main folder of a git working tree
 Exports: Policy, load(path), config_path(), policy_for(config, folders), project_of(path), in_worktree(path),
 on_main(path).
 File: {"projects": {"C:/Projects/app": {}}, "protected": ["app.env", "D:/Data"], "ports": [8080],
-"commands": ["app_service\\.ps1 (stop|restart)"], "no_env_files": ["APP_ENV_FILE"]}; a project may add to each list.
+"commands": ["app_service\\.ps1 (stop|restart)"], "no_env_files": ["APP_ENV_FILE"],
+"watch": ["C:/Projects"]}; a project may add to each list.
 Breaks easily: no file means no guard, but a broken file must raise, or a typing error would switch the guard off.
 """
 
@@ -15,7 +16,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-LISTS = ("protected", "ports", "commands", "no_env_files")
+LISTS = ("protected", "ports", "commands", "no_env_files", "watch")
 
 
 @dataclass(frozen=True)
@@ -25,6 +26,7 @@ class Policy:
     ports: tuple[int, ...] = ()
     commands: tuple[str, ...] = ()  # regular expressions
     no_env_files: tuple[str, ...] = ()  # variables that name a file with keys
+    watch: tuple[str, ...] = ()  # repositories, or folders of them, looked at before and after a subagent
     others: tuple[str, ...] = ()  # the other guarded projects: only their separate worktrees may be changed
 
 
