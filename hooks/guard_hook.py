@@ -108,6 +108,16 @@ def _without_keys(tool_input, tool, scene):
     return {**tool_input, "command": prefix + command}
 
 
+def _remember(payload, scene):
+    """How the other repositories look before the agent works; it only informs, so a failure refuses nothing."""
+    try:
+        import neighbour_hook
+
+        neighbour_hook.begin(payload, scene.policy)
+    except Exception as error:
+        print(f"dev-workflow neighbour watch skipped: {error}", file=sys.stderr)
+
+
 def _answer(event, **fields):
     print(json.dumps({"hookSpecificOutput": {"hookEventName": event, **fields}}))
 
@@ -126,6 +136,7 @@ def main(stdin=None):
         scene = _scene(payload)
         if scene is None:
             return 0
+        _remember(payload, scene)
         if event == "SubagentStart":
             _answer(event, additionalContext=_rules(scene))
             return 0
