@@ -9,29 +9,50 @@ files are not seen, so logs and build output stay quiet; a repository that canno
 """
 
 import os
+import queue
 import subprocess
-from concurrent.futures import ThreadPoolExecutor
+import threading
+import time
 from pathlib import Path
 
-GIT_SECONDS = 2  # the guard looks too, and a hook that runs out of time lets the call through
+GIT_SECONDS = 2
+LOOK_SECONDS = 4  # all repositories together: a guard hook that runs out of time lets the call through
+LONGEST = 120  # characters of one name in a message
 SHOWN = 8  # files of one repository in a message
 
 
 def repositories(folders, but=()):
-    """Every folder that is a repository, and the repositories directly inside the others; without those in `but`."""
+    """Every folder that is a repository, and the repositories directly inside the others; without those in `but`.
+    Worktrees and submodules (`.git` is a file there) count only when they are named themselves."""
     found, skip = {}, {_same(path) for path in but}
     for folder in map(Path, folders):
         inside = [folder] if (folder / ".git").exists() else _children(folder)
         for place in inside:
-            if (place / ".git").is_dir() and _same(place) not in skip:
+            if (place == folder or (place / ".git").is_dir()) and _same(place) not in skip:
                 found.setdefault(_same(place), place.as_posix())
     return sorted(found.values())
 
 
-def take(places, key_names=()):
-    with ThreadPoolExecutor(max_workers=8) as pool:
-        states = pool.map(lambda place: _look(place, key_names), places)
-        return {place: state for place, state in zip(places, states, strict=True) if state is not None}
+def take(places, key_names=(), seconds=LOOK_SECONDS):
+    """What could be read in time; the rest is left out. The threads are daemons, so a hanging git holds nobody."""
+    waiting, done, end = queue.SimpleQueue(), {}, time.monotonic() + seconds
+    for place in places:
+        waiting.put(place)
+
+    def work():
+        while time.monotonic() < end:
+            try:
+                place = waiting.get_nowait()
+            except queue.Empty:
+                return
+            done[place] = _look(place, key_names)
+
+    workers = [threading.Thread(target=work, daemon=True) for _ in range(min(8, len(places)))]
+    for worker in workers:
+        worker.start()
+    for worker in workers:
+        worker.join(max(0, end - time.monotonic()))
+    return {place: done[place] for place in places if done.get(place)}
 
 
 def changes(before, after):
@@ -49,10 +70,16 @@ def changes(before, after):
             parts.append(f"another commit ({old['commit'][:7] or 'none'} to {new['commit'][:7] or 'none'})")
         if files:
             more = f" and {len(files) - SHOWN} more" if len(files) > SHOWN else ""
-            parts.append(", ".join(sorted(files)[:SHOWN]) + more)
+            parts.append(", ".join(map(_plain, sorted(files)[:SHOWN])) + more)
         if parts:
-            lines.append(f"{place}: {'; '.join(parts)}")
+            lines.append(f"{_plain(place)}: {'; '.join(parts)}")
     return lines
+
+
+def _plain(name):
+    """One line without control characters: a name from a foreign repository must not look like text of the hook."""
+    clean = "".join(sign if sign.isprintable() else "?" for sign in name)
+    return clean if len(clean) <= LONGEST else clean[:LONGEST] + "..."
 
 
 def _same(path):
@@ -70,12 +97,12 @@ def _look(place, key_names):
     status = _git(place, "status", "--porcelain=v1", "-z", "--untracked-files=all", "--no-renames")
     if status is None:
         return None
+    commit = _git(place, "rev-parse", "-q", "--verify", "HEAD")
+    if commit is None:
+        return None
     names = [entry[3:] for entry in status.split("\0") if len(entry) > 3]
     names += [name for name in key_names if (Path(place) / name).is_file()]
-    return {
-        "commit": (_git(place, "rev-parse", "-q", "--verify", "HEAD") or "").strip(),
-        "files": {n: _mark(place, n) for n in names},
-    }
+    return {"commit": commit.strip(), "files": {name: _mark(place, name) for name in names}}
 
 
 def _git(place, *arguments):

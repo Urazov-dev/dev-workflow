@@ -3,6 +3,7 @@ guard hook makes the first look; temp folders only."""
 
 import io
 import json
+import os
 
 import pytest
 
@@ -75,3 +76,24 @@ def test_a_failing_look_refuses_no_call(world, capsys, monkeypatch):
     monkeypatch.setattr(neighbour_hook, "begin", lambda payload, policy: 1 / 0)
     answer = send(guard_hook, world, "PreToolUse", capsys, tool_name="Bash", tool_input={"command": "ls"})
     assert answer is None
+
+
+def test_agents_that_work_together_tell_the_same_change_once(world, capsys):
+    for agent in ("a1", "a2"):
+        send(guard_hook, world, "SubagentStart", capsys, agent=agent)
+    write(world.other / "a.txt", "changed\n")
+    for agent in ("a1", "a2"):
+        send(neighbour_hook, world, "SubagentStop", capsys, agent=agent)
+    text = send(neighbour_hook, world, "UserPromptSubmit", capsys, agent="")["additionalContext"]
+    assert text.count("a.txt") == 1
+
+
+def test_old_folders_are_swept_and_a_call_without_a_session_leaves_nothing(world, capsys, tmp_path):
+    root = tmp_path / "temp" / "dev-workflow-watch"
+    old = root / "old"
+    old.mkdir(parents=True)
+    os.utime(old, (1, 1))
+    send(guard_hook, world, "SubagentStart", capsys, session="")
+    assert [folder.name for folder in root.iterdir()] == ["old"]
+    send(guard_hook, world, "SubagentStart", capsys)
+    assert [folder.name for folder in root.iterdir()] == ["s1"]

@@ -89,7 +89,8 @@ that checks its calls of Bash, PowerShell, Monitor, Read, Grep, Glob, Write, Edi
 - `watch`: repositories, or folders of repositories, that are looked at before and after a subagent works (without it: the
   other `projects`). It forbids nothing: when a commit, a changed or new file, or a key file named in `protected` differs, the main
   session is told with its next message or when the agent returns. Only names, sizes and times are compared. It cannot tell who
-  made the change, and files that git ignores are not seen (except those key files in the main folder of a repository).
+  made the change, and files that git ignores are not seen (except those key files in the main folder of a repository). A look
+  ends after 4 seconds; a repository that was not read by then is left out.
 - A project may add to each list. A worktree counts as its project.
 - Always refused: `gh pr merge`, changes of releases and settings on GitHub, pushes to `main` or with `--force` (`--force-with-lease`
   on your own branch is allowed),
