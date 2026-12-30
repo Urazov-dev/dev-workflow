@@ -71,11 +71,11 @@ Group modules into folders (packages, directories) by feature, not by layer, and
 ## Git flow (every change)
 1. New branch from an up-to-date `main` (`git pull` first; never commit on `main`).
 2. Make the change; update README / MANUAL for user-visible changes.
-3. Agent `test-writer`: offline pytest tests for the edge cases; fix real bugs it finds.
+3. Agent `test-writer`: offline pytest tests for the edge cases; fix real bugs it finds. In the call of this agent and of `code-reviewer`, name the changed modules and the affected test files (by name and by imports), so that they do not search for them; tell the reviewer whether the whole suite passed on the current code.
 4. Agent `code-reviewer`: writes `REVIEW.md` with verified quotes; fix the findings or explain why not. After fixing, run `code-reviewer` again in re-check mode: it confirms each finding against the current code, re-quotes it and checks the fixes for new bugs, so the PR body matches what is merged.
 5. Commit, push, open a PR with `REVIEW.md` as the body (`gh pr create --body-file REVIEW.md`), then merge into `main`:
    - repo with CI: wait for it (`gh pr checks --watch`) and merge only when it is green; never bypass branch protection (`--admin`); a red check is fixed on the branch first;
-   - private repo without CI: merge once the tests and the lint check pass locally on the final commit (run them again after the last fix).
+   - private repo without CI: merge once the tests and the lint check pass locally on the final commit (the main session runs the whole suite again after the last fix).
 6. Restart the live service only if the project has one and nothing is running in it: check its job queue first; if work is queued or running, ask the user when to restart.
 7. Update `PROJECT_CONTEXT.md` and rebuild the index; run `check_doc_refs.py`; back it up: `python "<scripts>/backup_context.py" --project <repo>` (copies it into the private contexts repo chosen in `/dev-workflow:setup`, commits and pushes; if it reports no backup folder, mention it once).
 
