@@ -26,6 +26,7 @@ from the "Agent notes" section of the project's `PROJECT_CONTEXT.md`.
 
 ## Changes
 
+- 0.15.0: before a merge the affected test files run; the whole suite only when the change touches widely used code or is large, or when asked for, and otherwise from time to time. Public repos still run everything in CI.
 - 0.14.0: the agents run only the affected test files while they work; the test writer runs the whole suite once at the end, the reviewer only when the request does not say that it passed on the current code. The main session names the changed modules and test files in the call.
 - 0.13.0: after a subagent has worked, the main session is told which other repositories changed meanwhile (`watch` in the policy file of the guard). It informs only; nothing new is refused.
 - 0.12.0: skill `design-system`: a neutral, dense style for services, tables and calendars in the open DESIGN.md format, with the values and components as plain CSS, light and dark themes, right-to-left layout, a month view and an example page. New projects copy it; a project with a `DESIGN.md` of its own keeps it.
